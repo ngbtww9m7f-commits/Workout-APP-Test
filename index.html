@@ -454,7 +454,7 @@ function it(c,a,b){return '<div class="row sp" style="padding:6px 0"><div class=
 function calendar(){
  var t=TODAY(),cv=V.cv||'m',h='<div class="h1">Calendar</div>';
  h+='<div class="row sp"><div class="row" style="gap:6px">'+[['w','Week'],['m','Month'],['y','Year']].map(function(x){return '<button class="chip'+(cv===x[0]?' on':'')+'" style="min-height:40px" data-a="cv" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div><button class="chip" style="min-height:40px" data-a="caltoday">Today</button></div>';
- if(cv!=='y'){h+='<div class="hs">';[['w','Strength','#3D9BFF'],['c','Cardio','#22D3EE'],['r','Rehab','#34D399'],['s','Supps','#A3E635']].forEach(function(l){h+='<button class="chip" data-a="layer" data-k="'+l[0]+'" role="switch" aria-checked="'+(V.layers[l[0]]?'true':'false')+'" style="min-height:36px;gap:6px;'+(V.layers[l[0]]?'border-color:'+l[2]:'opacity:.45')+'"><span class="dot" style="width:8px;height:8px;background:'+l[2]+'"></span>'+l[1]+(V.layers[l[0]]?' &#10003;':'')+'</button>'});h+='</div>'}
+ if(cv!=='y'){h+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">';[['w','Strength','#3D9BFF'],['c','Cardio','#22D3EE'],['r','Rehab','#34D399'],['s','Supps','#A3E635']].forEach(function(l){h+='<button class="chip" data-a="layer" data-k="'+l[0]+'" role="switch" aria-checked="'+(V.layers[l[0]]?'true':'false')+'" style="min-height:36px;gap:6px;justify-content:center;'+(V.layers[l[0]]?'border-color:'+l[2]:'opacity:.45')+'"><span class="dot" style="width:8px;height:8px;background:'+l[2]+'"></span>'+l[1]+(V.layers[l[0]]?' &#10003;':'')+'</button>'});h+='</div>'}
  var rg=calRange();
  h+=rangeSummary(rg[0],rg[1],rg[2]);
  if(cv==='m')h+=calMonth();else if(cv==='w')h+=calWeek();else h+=calYear();
@@ -491,7 +491,7 @@ function calMonth(){
  return h}
 function calDay(){
  var t=TODAY(),n=dayInfo(V.sel),sd=pd(V.sel),h='';
- h+='<div class="card" style="border-color:#3D9BFF"><div class="row sp" style="margin-bottom:8px"><div style="font-size:17px;font-weight:600">'+DN[(sd.getDay()+6)%7]+' '+sd.getDate()+' '+MN[sd.getMonth()].slice(0,3)+'</div>'+(function(){var tm=dayTimes(V.sel);return tm.tot?'<div class="mut xs">Total '+fmtMin(tm.tot)+'</div>':''})()+'</div>';
+ h+='<div class="card" id="calday" style="border-color:#3D9BFF"><div class="row sp" style="margin-bottom:8px"><div style="font-size:17px;font-weight:600">'+DN[(sd.getDay()+6)%7]+' '+sd.getDate()+' '+MN[sd.getMonth()].slice(0,3)+'</div>'+(function(){var tm=dayTimes(V.sel);return tm.tot?'<div class="mut xs">Total '+fmtMin(tm.tot)+'</div>':''})()+'</div>';
  if(!n.s.length)h+=it('#3D9BFF','No workout','');
  n.s.forEach(function(s){h+=it('#3D9BFF',esc(s.name),s.t==='c'?s.min+' min':((s.comp!=null?s.comp+'% done'+(s.xt?' (+'+s.xt+' extra)':''):s.ex.length+' exercises')+(s.sdur||s.dur?', '+(s.sdur||s.dur)+' min':'')));
   if(s.t==='s')s.ex.forEach(function(e){h+='<div class="mut xs" style="padding:2px 0 2px 16px">'+esc(e.n)+': '+e.sets.map(function(x){return (x.t&&x.t!=='n'?x.t.toUpperCase()+' ':'')+x.w+'×'+x.r}).join(', ')+'</div>'});
@@ -1129,7 +1129,7 @@ document.addEventListener('click',function(ev){
  else if(a==='showbroken'){var br='';try{br=localStorage.getItem(K+'.broken')||''}catch(e){}V.sheet='broken';V.sheetArg=br;render()}
  else if(a==='brokenok'){BROKEN=false;render()}
  else if(a==='cv'){V.cv=b.dataset.v;render()}
- else if(a==='caltoday'){V.sel=TODAY();V.month=V.sel.slice(0,7);render()}
+ else if(a==='caltoday'){V.sel=t;V.month=t.slice(0,7);if(V.cv==='y')V.cv='m';V.calSup=0;V.delId=null;render();var tc=document.querySelector('.cell[data-d="'+t+'"]')||$('calday');if(tc){tc.scrollIntoView({behavior:'smooth',block:'center'});tc.animate&&tc.animate([{boxShadow:'0 0 0 4px rgba(61,155,255,.8)'},{boxShadow:'0 0 0 0 rgba(61,155,255,0)'}],{duration:900})}}
  else if(a==='calnav'){var dd2=+b.dataset.d;if((V.cv||'m')==='w'){V.sel=addD(V.sel,7*dd2);V.month=V.sel.slice(0,7)}else{var yy=+V.month.slice(0,4)+dd2;V.month=yy+V.month.slice(4)}render()}
  else if(a==='ymonth'){V.month=b.dataset.m;V.cv='m';render()}
  else if(a==='rdday'){var dx=V.sel,ix=D.rehab.indexOf(dx);if(ix>-1){D.rehab.splice(ix,1);delete D.rehabLog[dx];delete D.rehabDur[dx]}else{D.rehab.push(dx);D.rehabLog[dx]=rhSel()}save();render()}
