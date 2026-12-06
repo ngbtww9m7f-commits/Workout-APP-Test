@@ -206,7 +206,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.4',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.5',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -257,9 +257,13 @@ function R(){if(D.cycle&&D.cycle.start){var w=Math.floor(diff(D.cycle.start,TODA
  if(!D.ramp)return 0;if(!D.rampStart)return D.ramp;var k=D.ramp+Math.floor(diff(D.rampStart,TODAY())/7);if(k>3){D.ramp=0;D.rampStart=null;save();return 0}return k}
 function isP(d){return false}
 var AC=null;
-function unlockAudio(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C)AC=new C()}if(AC&&AC.state==='suspended')AC.resume()}catch(e){}}
+function unlockAudio(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C){AC=new C();var sb=AC.createBufferSource();sb.buffer=AC.createBuffer(1,1,22050);sb.connect(AC.destination);sb.start(0)}}if(AC&&AC.state!=='running')AC.resume()}catch(e){}}
+function tone(f,st,len,vol){var o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(vol,st+.02);g.gain.exponentialRampToValueAtTime(0.0001,st+len);o.start(st);o.stop(st+len+.02)}
+/* Rehab sounds: go = a set starts (rising three-note chime), tick = 3-2-1 countdown, soft = rest or next exercise starts */
+function cue(k){try{if(!AC)return;if(AC.state!=='running')AC.resume();var t=AC.currentTime+.03;if(k==='go'){tone(784,t,.16,.6);tone(1047,t+.17,.16,.6);tone(1568,t+.34,.4,.7)}else if(k==='tick')tone(988,t,.09,.45);else tone(660,t,.3,.5)}catch(e){}}
+function phCue(p){if(p)cue(p.t==='work'?'go':'soft')}
 function beep(n){try{var ap=$('app');ap.classList.remove('flash');void ap.offsetWidth;ap.classList.add('flash')}catch(e){}
- try{if(!AC)return;var t=AC.currentTime;for(var i=0;i<(n||2);i++){var o=AC.createOscillator(),g=AC.createGain(),st=t+i*.28;o.type='sine';o.frequency.value=i===(n||2)-1?1175:880;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(0.5,st+.02);g.gain.exponentialRampToValueAtTime(0.0001,st+.2);o.start(st);o.stop(st+.22)}}catch(e){}}
+ try{if(!AC)return;if(AC.state!=='running')AC.resume();var t=AC.currentTime+.03;for(var i=0;i<(n||2);i++){var o=AC.createOscillator(),g=AC.createGain(),st=t+i*.28;o.type='sine';o.frequency.value=i===(n||2)-1?1175:880;o.connect(g);g.connect(AC.destination);g.gain.setValueAtTime(0.0001,st);g.gain.exponentialRampToValueAtTime(0.5,st+.02);g.gain.exponentialRampToValueAtTime(0.0001,st+.2);o.start(st);o.stop(st+.22)}}catch(e){}}
 var WL=null;
 function wantWake(){return !!D.draft||!!(V.rh&&V.rh.run)||V.timerEnd>Date.now()}
 function syncWake(){try{if(!('wakeLock' in navigator))return;if(wantWake()&&!WL&&document.visibilityState==='visible'){WL='pending';navigator.wakeLock.request('screen').then(function(l){WL=l;l.addEventListener('release',function(){WL=null})}).catch(function(){WL=null})}else if(!wantWake()&&WL&&WL!=='pending'){WL.release();WL=null}}catch(e){}}
@@ -821,7 +825,7 @@ setInterval(function(){try{tick2()}catch(e){if(!V.tickErr){V.tickErr=1;logErr('t
 function restTxt(){if(!V.timerEnd)return['0:00','#7C889A'];var l=(V.timerEnd-Date.now())/1000;return l>0?[fmt(l),'#22D3EE']:['-'+fmt(-l),'#FF5A5A']}
 function tick2(){var e=$('rest');if(e){var rt=restTxt();e.textContent=rt[0];e.style.color=rt[1];if(V.timerEnd&&V.timerEnd<=Date.now()&&!V.rb){V.rb=1;beep(3)}}
  var wte=$('wt');if(wte&&D.draft&&D.draft.t0)wte.textContent=fmt(((D.draft.t1||Date.now())-D.draft.t0)/1000);
- if(V.rh&&V.rh.run){var rl=(V.rh.end-Date.now())/1000,re=$('rhv');if(re)re.textContent=fmt(rl);if(rl<=0)rhAdvance()}
+ if(V.rh&&V.rh.run){var rl=(V.rh.end-Date.now())/1000,re=$('rhv');if(re)re.textContent=fmt(rl);var cs=Math.ceil(rl);if(cs>=1&&cs<=3&&V.rh.lt!==cs&&V.rh.ph[V.rh.pi+1]&&V.rh.ph[V.rh.pi+1].t==='work'&&V.rh.ph[V.rh.pi].d>3){V.rh.lt=cs;cue('tick')}if(rl<=0)rhAdvance()}
  var w=$('swv');if(w)w.textContent=fmt(V.sw.acc+(V.sw.run?(Date.now()-V.sw.start)/1000:0))}
 
 /* ---------- actions ---------- */
@@ -835,13 +839,13 @@ function rhPhases(p){var ph=[];p.ex.forEach(function(x,i){var k=x.k||1,w=x.w!=nu
 function rxDesc(x){var k=x.k||1,w=x.w!=null?x.w:x.s;return (k>1?k+' × ':'')+fmt(w)+(k>1&&x.r?', rest '+x.r+' s':'')+(x.d?'. '+x.d:'')}
 function epl(id){return D.endPlans.filter(function(p){return p.id===id})[0]}
 function rhStart(id){var p=rpl(id||rhSel());if(!p||!p.ex.length){toast('This rehab plan has no exercises yet.');return false}var ph=rhPhases(p);V.rh={r:p.id,ph:ph,pi:0,left:ph[0].d,run:0,end:0,t0:null,started:0};return true}
-function rhGo(){var h=V.rh;if(!h)return;if(!h.started){h.started=1;h.t0=Date.now();if(!D.draft)blk();save()}h.run=1;h.end=Date.now()+h.left*1000;beep(1)}
+function rhGo(){var h=V.rh;if(!h)return;if(!h.started){h.started=1;h.t0=Date.now();if(!D.draft)blk();save()}h.run=1;h.end=Date.now()+h.left*1000;h.lt=null;phCue(h.ph[h.pi])}
 function rhAdvance(skip){var h=V.rh;if(!h)return;h.pi++;
  if(h.pi>=h.ph.length){beep(3);var t=TODAY(),mins=Math.max(1,Math.round((Date.now()-(h.t0||Date.now()))/60000));if(D.rehab.indexOf(t)<0)D.rehab.push(t);D.rehabLog[t]=h.r;D.rehabDur[t]=(D.rehabDur[t]||0)+mins;
   var nm=rpName(h.r);V.rh=null;
   if(D.draft){D.draft.sub=(D.draft.sub||0)+mins;if(D.block&&!D.block.closed)D.block.r+=mins;save();toast('Rehab done, '+mins+' min. Back to your workout.');go('workout');return}
   var bk=blk();bk.r+=mins;bk.end=Date.now();save();V.lastDone='Rehab: '+nm+', '+mins+' min';go('home');V.sheet='next';render();return}
- if(!skip)beep(h.ph[h.pi].t==='work'?2:1);h.left=h.ph[h.pi].d;if(h.run)h.end=Date.now()+h.left*1000;render()}
+ phCue(h.ph[h.pi]);h.lt=null;h.left=h.ph[h.pi].d;if(h.run)h.end=Date.now()+h.left*1000;render()}
 function crashHtml(m){var raw='';try{raw=localStorage.getItem(K)||''}catch(e){}
  return '<div class="h1" style="font-size:36px">Something went wrong</div><div class="card lh">Your saved data is not affected. Tap Home below. If it keeps happening, open More, Problems and send me the details.</div><div class="card mut xs" style="word-break:break-word">'+esc(m)+'</div><button class="btn" data-a="tab" data-k="home">Go to Home</button><button class="btn ghost s" onclick="location.reload()">Reload app</button><div class="mut sm">Your data as text, in case you need it:</div><textarea class="tx" readonly style="min-height:90px;font-size:11px">'+esc(raw)+'</textarea>'}
 function handleErr(m){logErr(m);ERRN++;try{V.sheet=null;V.rh=null;if(ERRN>4){$('screen').innerHTML=crashHtml(m);return}toast('Something went wrong. Your data is safe.');render()}catch(x){try{$('screen').innerHTML=crashHtml(m)}catch(y){}}}
@@ -1071,7 +1075,7 @@ document.addEventListener('click',function(ev){
  else if(a==='rhgo'){rhStart();render()}
  else if(a==='rhtoggle'){var hh=V.rh;if(!hh.started||!hh.run){rhGo()}else{hh.left=Math.max(1,Math.round((hh.end-Date.now())/1000));hh.run=0}render()}
  else if(a==='rhnext'){rhAdvance(1)}
- else if(a==='rhprev'){var h2=V.rh;h2.pi=Math.max(0,h2.pi-1);while(h2.pi>0&&h2.ph[h2.pi].t!=='work'&&h2.ph[h2.pi].t!=='ready')h2.pi--;h2.left=h2.ph[h2.pi].d;if(h2.run)h2.end=Date.now()+h2.left*1000;render()}
+ else if(a==='rhprev'){var h2=V.rh;h2.pi=Math.max(0,h2.pi-1);while(h2.pi>0&&h2.ph[h2.pi].t!=='work'&&h2.ph[h2.pi].t!=='ready')h2.pi--;h2.left=h2.ph[h2.pi].d;h2.lt=null;if(h2.run){h2.end=Date.now()+h2.left*1000;phCue(h2.ph[h2.pi])}render()}
  else if(a==='rhquit'){V.rh=null;render()}
  else if(a==='prerehab'){go('sub','rehab','workout')}
  else if(a==='precardio'){go('sub','endur','workout')}
