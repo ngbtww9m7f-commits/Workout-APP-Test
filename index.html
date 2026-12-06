@@ -166,7 +166,7 @@ function seed(){return{v:1,
  rot:['A','L','B','C'],ri:0,
  base:{'Bench press':[80,8],'Cable row, seated':[70,8],'Lat pulldown':[75,8],'Leg press, seated incline':[190,8]},
  ramp:1,goal:3,sessions:[],draft:null,rehab:[],rehabLog:{},supp:{},weights:[],pause:false,
- suppList:[['Creatine','5 g','am',true],['Omega-3','2 capsules','am',false],['Collagen','15 g','am',false],['Zinc','1 tablet','pm',false],['Magnesium','1 capsule','pm',false]],rampStart:null,pauseLog:[],tagOv:{},blocks:[],block:null,goals:{r:7,c:1},favs:{},
+ suppList:[['Creatine','5 g','am',true],['Omega-3','2 capsules','am',false],['Collagen','15 g','am',false],['Zinc','1 tablet','pm',false],['Magnesium','1 capsule','pm',false]],suppGone:[],rampStart:null,pauseLog:[],tagOv:{},blocks:[],block:null,goals:{r:7,c:1},favs:{},
  lastBackup:null,target:null,customEx:[],flags:{},notes:{},issues:[],cycle:{start:null},imgOv:{},rehabDur:{},rehabSel:'A',rrot:['A','B'],rehabPlans:[{id:'A',name:'Routine A',ex:RH.A.map(function(x){return{n:x[0],d:x[1],s:x[2],w:x[2],k:1,r:0,g:5,p:10}})},{id:'B',name:'Routine B',ex:RH.B.map(function(x){return{n:x[0],d:x[1],s:x[2],w:x[2],k:1,r:0,g:5,p:10}})}],endPlans:[{id:'e1',name:'Easy bike',act:'Cycling',min:30,spd:'',note:'Easy pace, you can still talk.'},{id:'e2',name:'Easy walk',act:'Walking',min:40,spd:'',note:''},{id:'e3',name:'Incline walk',act:'Incline walk',min:30,spd:'',note:'Low incline, upright.'},{id:'e4',name:'Easy row',act:'Rowing',min:20,spd:'',note:'Smooth strokes, no rounding.'},{id:'e5',name:'Easy swim',act:'Swimming',min:30,spd:'',note:''}]}}
 function migrate(o){var s=seed();if(o.rrot===undefined&&Array.isArray(o.rehabPlans))o.rrot=o.rehabPlans.filter(function(p){return p&&p.id}).map(function(p){return p.id});for(var k in s)if(o[k]===undefined)o[k]=s[k];
  sanitize(o,s);
@@ -183,7 +183,7 @@ function migrate(o){var s=seed();if(o.rrot===undefined&&Array.isArray(o.rehabPla
 function num(x,d,lo,hi){x=parseFloat(String(x).replace(',','.'));if(!isFinite(x))return d;if(lo!=null&&x<lo)x=lo;if(hi!=null&&x>hi)x=hi;return x}
 function isDate(x){return typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)}
 function sanitize(o,sd){
- ['plans','rot','sessions','rehab','weights','suppList','customEx','issues','rehabPlans','endPlans','pauseLog','blocks'].forEach(function(k){if(!Array.isArray(o[k]))o[k]=sd[k]});
+ ['plans','rot','sessions','rehab','weights','suppList','customEx','issues','rehabPlans','endPlans','pauseLog','blocks','suppGone'].forEach(function(k){if(!Array.isArray(o[k]))o[k]=sd[k]});
  ['supp','rehabLog','rehabDur','flags','notes','imgOv','tagOv','base','cycle'].forEach(function(k){if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=sd[k]});
  o.plans=o.plans.filter(function(p){return p&&p.id&&p.name});
  o.plans.forEach(function(p){if(p.type!=='c'){p.type='s';p.ex=(Array.isArray(p.ex)?p.ex:[]).filter(function(e){return e&&e.n});p.ex.forEach(function(e){e.s=num(e.s,3,1,20);e.r=num(e.r,8,1,100);e.st=num(e.st,2.5,.25,50);e.w=num(e.w,20,0,1000);if(e.rx!=null)e.rx=Math.max(e.r,num(e.rx,e.r,1,100));if(e.rest!=null)e.rest=num(e.rest,90,15,900)})}});
@@ -199,6 +199,7 @@ function sanitize(o,sd){
  o.weights=o.weights.filter(function(w){return w&&isDate(w.date)&&isFinite(parseFloat(w.kg))&&w.kg>20&&w.kg<400});
  o.rehab=o.rehab.filter(isDate);
  o.suppList=o.suppList.filter(function(x){return Array.isArray(x)&&x[0]});
+ o.suppGone=o.suppGone.filter(function(g){return g&&Array.isArray(g.x)&&isDate(g.to)});o.suppGone.forEach(function(g){g.d=(Array.isArray(g.d)?g.d:[]).filter(isDate)});
  o.rehabPlans=o.rehabPlans.filter(function(p){return p&&p.id});o.rehabPlans.forEach(function(p){p.ex=(Array.isArray(p.ex)?p.ex:[]).filter(function(x){return x&&x.n});p.ex.forEach(function(x){x.s=num(x.s,60,5,3600);if(x.d==null)x.d='';if(x.w!=null){x.w=num(x.w,60,3,3600);x.k=num(x.k,1,1,20);x.r=num(x.r,0,0,600);x.g=num(x.g,5,0,120);x.p=num(x.p,10,0,600)}})});
  if(!Array.isArray(o.rrot))o.rrot=o.rehabPlans.map(function(p){return p.id});var rids=o.rehabPlans.map(function(p){return p.id});o.rrot=o.rrot.filter(function(id,i,a){return rids.indexOf(id)>-1&&a.indexOf(id)===i});
  o.endPlans=o.endPlans.filter(function(p){return p&&p.id});
@@ -207,7 +208,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.7',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.8',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -276,7 +277,7 @@ function cycleWeek(){return D.cycle&&D.cycle.start?Math.floor(diff(D.cycle.start
 function bestOf(name,before){var bw=0,be=0,seen=0;D.sessions.forEach(function(s){if(s.t!=='s'||(before&&s.id===before))return;s.ex.forEach(function(e){if(e.n!==name)return;e.sets.forEach(function(x){if(x.t==='w')return;seen=1;bw=Math.max(bw,x.w);be=Math.max(be,e1(x.w,x.r))})})});return{w:bw,e:be,seen:seen}}
 function lastOf(name){for(var i=D.sessions.length-1;i>=0;i--){var s=D.sessions[i];if(s.t!=='s')continue;for(var j=0;j<s.ex.length;j++)if(s.ex[j].n===name){var a=s.ex[j].sets.filter(function(x){return x.t!=='w'});if(a.length)return a[a.length-1]}}return null}
 function lastSets(name){for(var i=D.sessions.length-1;i>=0;i--){var x=D.sessions[i];if(x.t!=='s')continue;for(var j=0;j<x.ex.length;j++)if(x.ex[j].n===name){var a=x.ex[j].sets.filter(function(q){return q.t!=='w'});if(a.length)return a}}return null}
-function suppRows(day,compact){var a=D.supp[day]||[],h='';[['am','Morning'],['pm','Evening']].forEach(function(g){var it=D.suppList.map(function(x,i){return[x,i]}).filter(function(p){return (p[0][2]||'am')===g[0]});if(!it.length)return;
+function suppRows(day,compact){var a=D.supp[day]||[],h='';[['am','Morning'],['pm','Evening']].forEach(function(g){var it=suppSort(D.suppList.map(function(x,i){return[x,i]}).filter(function(p){return (p[0][2]||'am')===g[0]}));if(!it.length)return;
  h+='<div class="mut xs" style="margin:10px 0 2px;text-transform:uppercase;letter-spacing:.06em">'+g[1]+'</div><div class="list">'+it.map(function(p){var x=p[0],i=p[1],on=a[i];return '<div style="min-height:'+(compact?50:60)+'px"><button style="flex:1;display:flex;align-items:center;gap:12px;min-height:'+(compact?50:60)+'px" data-a="'+(!compact&&V.suppEdit?'suppform':'supp')+'" data-i="'+i+'"><div style="flex:1"><div style="font-size:15px;font-weight:600">'+esc(x[0])+(x[3]?' <span class="tag" style="background:rgba(163,230,53,.16);color:#A3E635">Required</span>':'')+'</div><div class="mut xs">'+esc(x[1])+'</div></div><span class="check" style="'+(on?'background:#A3E635;border-color:#A3E635':'')+'">'+(on?ic(CHK,18):'')+'</span></button>'+'</div>'}).join('')+'</div>'});return h}
 function mornDue(){for(var i=D.sessions.length-1;i>=0;i--){var x=D.sessions[i],dd=diff(x.date,TODAY());if(dd<1||x.added)continue;if(dd>2)return null;if(!x.morn)return x;return null}return null}
 function sortSes(){D.sessions.sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0})}
@@ -295,7 +296,14 @@ function defRest(n){return isComp(n)?150:105}
 function cf(key){if(V.cfk===key&&Date.now()-V.cft<4000){V.cfk=null;return true}V.cfk=key;V.cft=Date.now();setTimeout(function(){if(V.cfk===key&&Date.now()-V.cft>=4000){V.cfk=null;render()}},4100);render();return false}
 function cfl(key,a,b){return V.cfk===key&&Date.now()-V.cft<4000?b:a}
 function reqIdx(){var r=[];D.suppList.forEach(function(x,i){if(x[3])r.push(i)});if(!r.length)r=D.suppList.map(function(x,i){return i});return r}
-function suppOk(d){var a=D.supp[d]||[];return D.suppList.length>0&&reqIdx().every(function(i){return a[i]})}
+/* Supplement history: x[4] = day added (none = always there), x[5] = [[day, required before that day]], D.suppGone = deleted ones with their ticks. Changes count from that day on, past days keep their result. */
+function reqAt(x,d){var v=!!x[3],h=x[5]||[];for(var i=h.length-1;i>=0;i--)if(d<h[i][0])v=!!h[i][1];return v}
+function suppOn(d){var a=D.supp[d]||[],r=[];D.suppList.forEach(function(x,i){if(!x[4]||x[4]<=d)r.push([reqAt(x,d),!!a[i]])});(D.suppGone||[]).forEach(function(g){if((!g.x[4]||g.x[4]<=d)&&d<g.to)r.push([reqAt(g.x,d),g.d.indexOf(d)>-1])});return r}
+function suppOk(d){var r=suppOn(d);if(!r.length)return false;var q=r.filter(function(p){return p[0]});if(!q.length)q=r;return q.every(function(p){return p[1]})}
+function suppDays(){var o={};Object.keys(D.supp).forEach(function(k){if((D.supp[k]||[]).some(Boolean))o[k]=1});(D.suppGone||[]).forEach(function(g){g.d.forEach(function(k){o[k]=1})});return Object.keys(o).sort()}
+function suppDel(i){var x=D.suppList[i],t=TODAY();if(!x)return;if(!x[4]||x[4]<t){var dd=[];Object.keys(D.supp).forEach(function(k){if(k<t&&Array.isArray(D.supp[k])&&D.supp[k][i])dd.push(k)});D.suppGone.push({x:x.slice(),to:t,d:dd.sort()})}D.suppList.splice(i,1);Object.keys(D.supp).forEach(function(k){if(Array.isArray(D.supp[k]))D.supp[k].splice(i,1)})}
+function suppSetReq(x,v){var t=TODAY(),h=x[5]||[],o=!!x[3];v=!!v;if(o===v)return;if(!x[4]||x[4]<t){var l=h[h.length-1];if(l&&l[0]===t){if(!!l[1]===v)h.pop()}else h.push([t,o]);if(h.length)x[5]=h;else if(x.length>5)x.length=5}x[3]=v}
+function suppSort(it){return it.slice().sort(function(p,q){return (q[0][3]?1:0)-(p[0][3]?1:0)||p[1]-q[1]})}
 function suppOpt(d){var a=D.supp[d]||[],n=0,t=0;D.suppList.forEach(function(x,i){if(!x[3]){t++;if(a[i])n++}});return[n,t]}
 function suppTxt(d){var o=suppOpt(d),rq=reqIdx().map(function(i){return D.suppList[i][0]});if(!D.suppList.length)return 'No supplements on your list';return rq.join(', ')+(suppOk(d)?' taken':' not taken yet')+(o[1]?' · '+o[0]+' of '+o[1]+' optional':'')}
 function mergeCount(f){var p=0,w=0;D.plans.forEach(function(x){(x.ex||[]).forEach(function(e){if(e.n===f)p++})});D.sessions.forEach(function(x){(x.ex||[]).forEach(function(e){if(e.n===f)w++})});return[p,w]}
@@ -507,7 +515,7 @@ function calDay(){
  if(n.r&&V.sel<=t)h+='<div class="row" style="padding:0 0 6px 16px;gap:8px"><select class="tx" style="min-height:40px;flex:1" data-a="rdplan">'+D.rehabPlans.map(function(p){return '<option value="'+p.id+'"'+(D.rehabLog[V.sel]===p.id?' selected':'')+'>'+esc(p.name)+'</option>'}).join('')+'</select><input class="nin" style="width:64px" inputmode="numeric" placeholder="min" value="'+(D.rehabDur[V.sel]||'')+'" data-a="rdmin" aria-label="Rehab minutes"><span class="mut xs">min</span></div>';
  h+='<div class="row sp" style="padding:6px 0 2px"><div class="row" style="gap:8px;font-size:15px"><span class="dot" style="width:8px;height:8px;background:#A3E635"></span>'+esc(suppTxt(V.sel))+'</div></div>';
  if(V.sel<=t&&!V.calSup)h+='<button class="chip" style="min-height:36px;margin:4px 0 0 16px" data-a="calsup">Edit supplements for this day</button>';
- if(V.sel<=t&&V.calSup){var sa=D.supp[V.sel]||[];h+='<div class="row wrap" style="gap:6px;padding:4px 0 0 16px">'+D.suppList.map(function(x,i){return '<button class="chip" style="min-height:40px;'+(sa[i]?'background:#A3E635;color:#000;border-color:#A3E635;font-weight:600':'')+'" data-a="suppd" data-i="'+i+'">'+esc(x[0])+'</button>'}).join('')+'</div>'}
+ if(V.sel<=t&&V.calSup){var sa=D.supp[V.sel]||[];h+='<div class="row wrap" style="gap:6px;padding:4px 0 0 16px">'+suppSort(D.suppList.map(function(x,i){return[x,i]}).filter(function(p){return !p[0][4]||p[0][4]<=V.sel})).map(function(p){var x=p[0],i=p[1];return '<button class="chip" style="min-height:40px;'+(sa[i]?'background:#A3E635;color:#000;border-color:#A3E635;font-weight:600':'')+'" data-a="suppd" data-i="'+i+'">'+esc(x[0])+'</button>'}).join('')+'</div>'}
  return h+'</div>'}
 
 
@@ -605,13 +613,13 @@ function bwChart(r,big){
 function early(){var f=firstDay();return !f||diff(f,TODAY())<13}
 function lvl(p){return p==null?['No data yet','#7C889A']:early()?['Early days','#9CCBFF']:p>=80?['Strong','#34D399']:p>=60?['Okay','#F4B545']:['Needs work','#FF7A7A']}
 function fd(d){if(!d)return '';var x=pd(d);return x.getDate()+' '+MN[x.getMonth()].slice(0,3)+(x.getFullYear()!==pd(TODAY()).getFullYear()?' '+x.getFullYear():'')}
-function firstDay(){var sd=Object.keys(D.supp).filter(function(k){return (D.supp[k]||[]).some(Boolean)}).sort();return [D.sessions.length?D.sessions.map(function(x){return x.date}).sort()[0]:null,sd[0]||null,D.rehab.slice().sort()[0]||null].filter(Boolean).sort()[0]||null}
-function goalsMet(from,to){var t=TODAY(),L=D.suppList.length;if(to>t)to=t;
- var sd=Object.keys(D.supp).filter(function(k){return (D.supp[k]||[]).some(Boolean)}).sort(),sS=sd[0]||null,rs=D.rehab.slice().sort()[0]||null,fA=firstDay();
+function firstDay(){var sd=suppDays();return [D.sessions.length?D.sessions.map(function(x){return x.date}).sort()[0]:null,sd[0]||null,D.rehab.slice().sort()[0]||null].filter(Boolean).sort()[0]||null}
+function goalsMet(from,to){var t=TODAY();if(to>t)to=t;
+ var sd=suppDays(),sS=sd[0]||null,rs=D.rehab.slice().sort()[0]||null,fA=firstDay();
  var act=0,ses=0,cs=0,sT=0,sN=0,rC=0,rN=0;
  for(var d=from;d<=to;d=addD(d,1)){if(!fA||d<fA)continue;act++;D.sessions.forEach(function(x){if(x.date!==d||!real(x))return;if(x.t==='s')ses+=x.comp!=null?x.comp/100:1;else cs++});
   var today=d===t;
-  if(sS&&d>=sS&&L&&(!today||suppOk(d))){sN++;if(suppOk(d))sT++}
+  if(sS&&d>=sS&&suppOn(d).length&&(!today||suppOk(d))){sN++;if(suppOk(d))sT++}
   if(rs&&d>=rs&&(!today||D.rehab.indexOf(d)>-1)){rN++;if(D.rehab.indexOf(d)>-1)rC++}}
  var exp=Math.max(1,D.goal)*act/7,gr=D.goals.r,gc=D.goals.c;
  var r={w:act?Math.min(100,Math.round(ses/exp*100)):null,c:act&&gc?Math.min(100,Math.round(cs/(gc*act/7)*100)):null,s:sN?Math.round(sT/sN*100):null,r:rN&&gr?Math.min(100,Math.round(rC/(gr*rN/7)*100)):null};
@@ -755,7 +763,7 @@ function sub(){
   if(old2&&w.length){var wk=(l-old2.kg)/(diff(old2.date,TODAY())/7),pc=wk/old2.kg*100;pace='Pace: '+(wk>0?'+':'')+f1(wk)+' kg a week ('+f1(pc)+'%). '+(pc<-1?'Faster than 1% a week loses muscle more easily. Slow down.':'')}
   h+='<div class="card"><div class="row sp"><div style="font-weight:600">Target</div><div class="mut sm">'+(D.target?f1(D.target)+' kg':'Not set')+'</div></div><div class="row" style="margin-top:10px"><button class="step" style="width:52px" data-a="tgt" data-d="-0.5">&minus;</button><button class="btn ghost s" data-a="tgt" data-d="0">'+(D.target?'Clear':'Set to current')+'</button><button class="step" style="width:52px" data-a="tgt" data-d="0.5">+</button></div><div class="lh" style="margin-top:10px">A steady pace is about 0.5 to 1% of body weight per week. '+esc(pace)+'</div></div>';
  }else if(k==='supp'){
-  h+='<div class="h1">Supplements</div><div class="mut sm">Tick them off on Home. Here you set up the list. Tap one to change name, amount, time, or whether it is required for the day to count.</div><div class="card list" style="padding:4px 16px">'+(D.suppList.length?D.suppList.map(function(x,i){return '<button data-a="suppform" data-i="'+i+'" style="min-height:58px"><div style="flex:1"><div style="font-size:15px;font-weight:600">'+esc(x[0])+(x[3]?' <span class="tag" style="background:rgba(163,230,53,.16);color:#A3E635">Required</span>':'')+'</div><div class="mut xs">'+esc(x[1])+' · '+((x[2]||'am')==='am'?'Morning':'Evening')+'</div></div><span class="dim" style="font-size:18px">&rsaquo;</span></button>'}).join(''):'<div class="mut sm" style="padding:14px 0">No supplements yet.</div>')+'</div><button class="btn ghost s" data-a="suppform" data-i="-1">Add supplement</button><div class="dim xs lh">Doses are examples. Set your own. Check upper limits for zinc and magnesium with a doctor or pharmacist. Push reminders are not possible in this web app, so check the list when you open it.</div>';
+  h+='<div class="h1">Supplements</div><div class="mut sm">Tick them off on Home. Here you set up the list. Tap one to change name, amount, time, or whether it is required for the day to count.</div><div class="card list" style="padding:4px 16px">'+(D.suppList.length?['am','pm'].map(function(g){return suppSort(D.suppList.map(function(x,i){return[x,i]}).filter(function(p){return (p[0][2]||'am')===g}))}).reduce(function(a,b){return a.concat(b)},[]).map(function(p){var x=p[0],i=p[1];return '<button data-a="suppform" data-i="'+i+'" style="min-height:58px"><div style="flex:1"><div style="font-size:15px;font-weight:600">'+esc(x[0])+(x[3]?' <span class="tag" style="background:rgba(163,230,53,.16);color:#A3E635">Required</span>':'')+'</div><div class="mut xs">'+esc(x[1])+' · '+((x[2]||'am')==='am'?'Morning':'Evening')+'</div></div><span class="dim" style="font-size:18px">&rsaquo;</span></button>'}).join(''):'<div class="mut sm" style="padding:14px 0">No supplements yet.</div>')+'</div><button class="btn ghost s" data-a="suppform" data-i="-1">Add supplement</button><div class="dim xs lh">Doses are examples. Set your own. Check upper limits for zinc and magnesium with a doctor or pharmacist. Push reminders are not possible in this web app, so check the list when you open it.</div>';
  }else if(k==='ramp'){
   h+='<div class="h1">Restart ramp</div><div class="card lh">After a break: week 1 loads near 70%, week 2 near 75%, week 3 full loads. You always do your planned sets (3 by default). The loads come from your reference weights. The ramp starts with your first workout, moves on each week by itself and switches off after week 3.'+(R()?' Now: week '+R()+(D.rampStart?', started '+D.rampStart:', starts with your next workout')+'.':'')+(cycleWeek()?' A cycle is running, so the ramp follows it. Stop the cycle to set it by hand.':'')+'</div>';
   if(!cycleWeek())h+='<div class="card list" style="padding:4px 16px">'+[[0,'Off. Use last logged loads'],[1,'Week 1: 70%'],[2,'Week 2: 75%'],[3,'Week 3: 100%']].map(function(x){return '<button data-a="setramp" data-v="'+x[0]+'"><div style="flex:1;font-size:16px">'+x[1]+'</div><span class="check'+((D.ramp||0)===x[0]?' on':'')+'">'+((D.ramp||0)===x[0]?ic(CHK,18):'')+'</span></button>'}).join('')+'</div>';
@@ -1115,13 +1123,13 @@ document.addEventListener('click',function(ev){
  else if(a==='morn'){var ms=sesById(b.dataset.id);ms.morn=b.dataset.v;save();toast(ms.morn==='worse'?'Noted. Next strength session starts about 10% lighter. Not back to normal within 48 h: talk to your physio.':'Good. Carry on as planned.');render()}
  else if(a==='suppform'){V.sheetI=i;V.sfreq=null;V.sheet='suppform';render()}
  else if(a==='sfreq'){var keep={n:$('sfn').value,a:$('sfa').value,u:$('sfu').value,t:$('sft').value};V.sfreq=!V.sfreq;render();$('sfn').value=keep.n;$('sfa').value=keep.a;$('sfu').value=keep.u;$('sft').value=keep.t}
- else if(a==='sfsave'){var nm2=$('sfn').value.trim();if(!nm2){toast('Give it a name.');return}var amt=$('sfa').value.trim(),dose=(amt+' '+$('sfu').value).trim(),row=[nm2,dose,$('sft').value,!!V.sfreq];if(V.sheetI>=0)D.suppList[V.sheetI]=row;else D.suppList.push(row);V.sheet=null;V.sfreq=null;save();toast('Saved.');render()}
- else if(a==='sfdel'){if(!cf('sfdel'))return;var di=V.sheetI;D.suppList.splice(di,1);Object.keys(D.supp).forEach(function(k){if(Array.isArray(D.supp[k]))D.supp[k].splice(di,1)});V.sheet=null;save();toast('Deleted.');render()}
+ else if(a==='sfsave'){var nm2=$('sfn').value.trim();if(!nm2){toast('Give it a name.');return}var amt=$('sfa').value.trim(),dose=(amt+' '+$('sfu').value).trim(),row;if(V.sheetI>=0&&D.suppList[V.sheetI]){row=D.suppList[V.sheetI];row[0]=nm2;row[1]=dose;row[2]=$('sft').value;suppSetReq(row,V.sfreq)}else D.suppList.push(row=[nm2,dose,$('sft').value,!!V.sfreq,TODAY()]);V.sheet=null;V.sfreq=null;save();toast('Saved.');render()}
+ else if(a==='sfdel'){if(!cf('sfdel'))return;suppDel(V.sheetI);V.sheet=null;save();toast('Deleted.');render()}
  else if(a==='supptime'){var sx=D.suppList[i];sx[2]=sx[2]==='pm'?'am':'pm';save();render()}
  else if(a==='suppedit'){V.suppEdit=V.suppEdit?0:1;render()}
- else if(a==='suppdel'){D.suppList.splice(i,1);Object.keys(D.supp).forEach(function(k){D.supp[k].splice(i,1)});save();render()}
+ else if(a==='suppdel'){suppDel(i);save();render()}
  else if(a==='suppadd'){V.sheet='suppadd';render()}
- else if(a==='dosupp'){var sn=$('sn').value.trim();if(!sn){toast('Give it a name.');return}D.suppList.push([sn,$('sd').value.trim()||'',$('stm').value]);V.sheet=null;save();render()}
+ else if(a==='dosupp'){var sn=$('sn').value.trim();if(!sn){toast('Give it a name.');return}D.suppList.push([sn,$('sd').value.trim()||'',$('stm').value,false,TODAY()]);V.sheet=null;save();render()}
  else if(a==='setramp'){D.ramp=+b.dataset.v;D.rampStart=D.ramp?TODAY():null;save();render()}
  else if(a==='goal'){D.goal=Math.min(7,Math.max(1,D.goal+(+b.dataset.d)));save();render()}
  else if(a==='goalr'){D.goals.r=Math.min(7,Math.max(0,D.goals.r+(+b.dataset.d)));save();render()}
