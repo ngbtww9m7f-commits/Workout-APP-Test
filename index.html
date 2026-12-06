@@ -166,7 +166,7 @@ function seed(){return{v:1,
  rot:['A','L','B','C'],ri:0,
  base:{'Bench press':[80,8],'Cable row, seated':[70,8],'Lat pulldown':[75,8],'Leg press, seated incline':[190,8]},
  ramp:1,goal:3,sessions:[],draft:null,rehab:[],rehabLog:{},supp:{},weights:[],pause:false,
- suppList:[['Creatine','5 g','am',true],['Omega-3','2 capsules','am',false],['Collagen','15 g','am',false],['Zinc','1 tablet','pm',false],['Magnesium','1 capsule','pm',false]],suppGone:[],rampStart:null,pauseLog:[],tagOv:{},blocks:[],block:null,goals:{r:7,c:1},favs:{},
+ suppList:[['Creatine','5 g','am',true],['Omega-3','2 capsules','am',false],['Collagen','15 g','am',false],['Zinc','1 tablet','pm',false],['Magnesium','1 capsule','pm',false]],suppGone:[],goalLog:[],rampStart:null,pauseLog:[],tagOv:{},blocks:[],block:null,goals:{r:7,c:1},favs:{},
  lastBackup:null,target:null,customEx:[],flags:{},notes:{},issues:[],cycle:{start:null},imgOv:{},rehabDur:{},rehabSel:'A',rrot:['A','B'],rehabPlans:[{id:'A',name:'Routine A',ex:RH.A.map(function(x){return{n:x[0],d:x[1],s:x[2],w:x[2],k:1,r:0,g:5,p:10}})},{id:'B',name:'Routine B',ex:RH.B.map(function(x){return{n:x[0],d:x[1],s:x[2],w:x[2],k:1,r:0,g:5,p:10}})}],endPlans:[{id:'e1',name:'Easy bike',act:'Cycling',min:30,spd:'',note:'Easy pace, you can still talk.'},{id:'e2',name:'Easy walk',act:'Walking',min:40,spd:'',note:''},{id:'e3',name:'Incline walk',act:'Incline walk',min:30,spd:'',note:'Low incline, upright.'},{id:'e4',name:'Easy row',act:'Rowing',min:20,spd:'',note:'Smooth strokes, no rounding.'},{id:'e5',name:'Easy swim',act:'Swimming',min:30,spd:'',note:''}]}}
 function migrate(o){var s=seed();if(o.rrot===undefined&&Array.isArray(o.rehabPlans))o.rrot=o.rehabPlans.filter(function(p){return p&&p.id}).map(function(p){return p.id});for(var k in s)if(o[k]===undefined)o[k]=s[k];
  sanitize(o,s);
@@ -183,7 +183,7 @@ function migrate(o){var s=seed();if(o.rrot===undefined&&Array.isArray(o.rehabPla
 function num(x,d,lo,hi){x=parseFloat(String(x).replace(',','.'));if(!isFinite(x))return d;if(lo!=null&&x<lo)x=lo;if(hi!=null&&x>hi)x=hi;return x}
 function isDate(x){return typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)}
 function sanitize(o,sd){
- ['plans','rot','sessions','rehab','weights','suppList','customEx','issues','rehabPlans','endPlans','pauseLog','blocks','suppGone'].forEach(function(k){if(!Array.isArray(o[k]))o[k]=sd[k]});
+ ['plans','rot','sessions','rehab','weights','suppList','customEx','issues','rehabPlans','endPlans','pauseLog','blocks','suppGone','goalLog'].forEach(function(k){if(!Array.isArray(o[k]))o[k]=sd[k]});
  ['supp','rehabLog','rehabDur','flags','notes','imgOv','tagOv','base','cycle'].forEach(function(k){if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=sd[k]});
  o.plans=o.plans.filter(function(p){return p&&p.id&&p.name});
  o.plans.forEach(function(p){if(p.type!=='c'){p.type='s';p.ex=(Array.isArray(p.ex)?p.ex:[]).filter(function(e){return e&&e.n});p.ex.forEach(function(e){e.s=num(e.s,3,1,20);e.r=num(e.r,8,1,100);e.st=num(e.st,2.5,.25,50);e.w=num(e.w,20,0,1000);if(e.rx!=null)e.rx=Math.max(e.r,num(e.rx,e.r,1,100));if(e.rest!=null)e.rest=num(e.rest,90,15,900)})}});
@@ -199,6 +199,7 @@ function sanitize(o,sd){
  o.weights=o.weights.filter(function(w){return w&&isDate(w.date)&&isFinite(parseFloat(w.kg))&&w.kg>20&&w.kg<400});
  o.rehab=o.rehab.filter(isDate);
  o.suppList=o.suppList.filter(function(x){return Array.isArray(x)&&x[0]});
+ o.goalLog=o.goalLog.filter(function(e){return Array.isArray(e)&&isDate(e[0])&&e[1]&&typeof e[1]==='object'});
  o.suppGone=o.suppGone.filter(function(g){return g&&Array.isArray(g.x)&&isDate(g.to)});o.suppGone.forEach(function(g){g.d=(Array.isArray(g.d)?g.d:[]).filter(isDate)});
  o.rehabPlans=o.rehabPlans.filter(function(p){return p&&p.id});o.rehabPlans.forEach(function(p){p.ex=(Array.isArray(p.ex)?p.ex:[]).filter(function(x){return x&&x.n});p.ex.forEach(function(x){x.s=num(x.s,60,5,3600);if(x.d==null)x.d='';if(x.w!=null){x.w=num(x.w,60,3,3600);x.k=num(x.k,1,1,20);x.r=num(x.r,0,0,600);x.g=num(x.g,5,0,120);x.p=num(x.p,10,0,600)}})});
  if(!Array.isArray(o.rrot))o.rrot=o.rehabPlans.map(function(p){return p.id});var rids=o.rehabPlans.map(function(p){return p.id});o.rrot=o.rrot.filter(function(id,i,a){return rids.indexOf(id)>-1&&a.indexOf(id)===i});
@@ -208,7 +209,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.8',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.9',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -303,6 +304,9 @@ function suppOk(d){var r=suppOn(d);if(!r.length)return false;var q=r.filter(func
 function suppDays(){var o={};Object.keys(D.supp).forEach(function(k){if((D.supp[k]||[]).some(Boolean))o[k]=1});(D.suppGone||[]).forEach(function(g){g.d.forEach(function(k){o[k]=1})});return Object.keys(o).sort()}
 function suppDel(i){var x=D.suppList[i],t=TODAY();if(!x)return;if(!x[4]||x[4]<t){var dd=[];Object.keys(D.supp).forEach(function(k){if(k<t&&Array.isArray(D.supp[k])&&D.supp[k][i])dd.push(k)});D.suppGone.push({x:x.slice(),to:t,d:dd.sort()})}D.suppList.splice(i,1);Object.keys(D.supp).forEach(function(k){if(Array.isArray(D.supp[k]))D.supp[k].splice(i,1)})}
 function suppSetReq(x,v){var t=TODAY(),h=x[5]||[],o=!!x[3];v=!!v;if(o===v)return;if(!x[4]||x[4]<t){var l=h[h.length-1];if(l&&l[0]===t){if(!!l[1]===v)h.pop()}else h.push([t,o]);if(h.length)x[5]=h;else if(x.length>5)x.length=5}x[3]=v}
+/* Weekly goal history: D.goalLog = [[day, goals before that day]]. A goal change counts from that day on. */
+function goalsAt(d){var v={g:D.goal,r:D.goals.r,c:D.goals.c},h=D.goalLog||[];for(var i=h.length-1;i>=0;i--)if(d<h[i][0])v=h[i][1];return v}
+function goalSet(f){var t=TODAY(),o={g:D.goal,r:D.goals.r,c:D.goals.c},h=D.goalLog;f();var n={g:D.goal,r:D.goals.r,c:D.goals.c},l=h[h.length-1];if(!l||l[0]!==t){if(o.g!==n.g||o.r!==n.r||o.c!==n.c)h.push([t,o])}else if(l[1].g===n.g&&l[1].r===n.r&&l[1].c===n.c)h.pop()}
 function suppSort(it){return it.slice().sort(function(p,q){return (q[0][3]?1:0)-(p[0][3]?1:0)||p[1]-q[1]})}
 function suppOpt(d){var a=D.supp[d]||[],n=0,t=0;D.suppList.forEach(function(x,i){if(!x[3]){t++;if(a[i])n++}});return[n,t]}
 function suppTxt(d){var o=suppOpt(d),rq=reqIdx().map(function(i){return D.suppList[i][0]});if(!D.suppList.length)return 'No supplements on your list';return rq.join(', ')+(suppOk(d)?' taken':' not taken yet')+(o[1]?' · '+o[0]+' of '+o[1]+' optional':'')}
@@ -371,7 +375,7 @@ function aiText(){var t=TODAY(),wk=V.aiW||4,from=addD(t,-7*wk+1),L=[];
 function copyText(tx){if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(tx);return Promise.reject()}
 function real(x){return !(x&&x.t==='s'&&x.comp!=null&&x.comp<20)}
 function sessCount(d){return D.sessions.filter(function(s){return s.date===d}).length}
-function streak(){var c={};D.sessions.forEach(function(s){var k=wkStart(s.date);c[k]=(c[k]||0)+1});var k=wkStart(TODAY()),n=0;if((c[k]||0)>=D.goal)n++;k=addD(k,-7);while((c[k]||0)>=D.goal){n++;k=addD(k,-7)}return n}
+function streak(){var c={};D.sessions.forEach(function(s){var k=wkStart(s.date);c[k]=(c[k]||0)+1});var t=TODAY(),k=wkStart(t),n=0;function g(w){var e=addD(w,6);return goalsAt(e<t?e:t).g}if((c[k]||0)>=g(k))n++;k=addD(k,-7);while((c[k]||0)>=g(k)){n++;k=addD(k,-7)}return n}
 function rehabGap(){var t=TODAY();if(D.rehab.indexOf(t)>-1)return 0;var l=D.rehab.slice().sort().pop();if(!l)return D.sessions.length?99:1;return diff(l,t)}
 function weekDone(){var k=wkStart(TODAY());return D.sessions.filter(function(s){return wkStart(s.date)===k}).length}
 function suppN(d){return (D.supp[d||TODAY()]||[]).filter(Boolean).length}
@@ -616,13 +620,12 @@ function fd(d){if(!d)return '';var x=pd(d);return x.getDate()+' '+MN[x.getMonth(
 function firstDay(){var sd=suppDays();return [D.sessions.length?D.sessions.map(function(x){return x.date}).sort()[0]:null,sd[0]||null,D.rehab.slice().sort()[0]||null].filter(Boolean).sort()[0]||null}
 function goalsMet(from,to){var t=TODAY();if(to>t)to=t;
  var sd=suppDays(),sS=sd[0]||null,rs=D.rehab.slice().sort()[0]||null,fA=firstDay();
- var act=0,ses=0,cs=0,sT=0,sN=0,rC=0,rN=0;
- for(var d=from;d<=to;d=addD(d,1)){if(!fA||d<fA)continue;act++;D.sessions.forEach(function(x){if(x.date!==d||!real(x))return;if(x.t==='s')ses+=x.comp!=null?x.comp/100:1;else cs++});
+ var act=0,ses=0,cs=0,sT=0,sN=0,rC=0,rN=0,eW=0,eC=0,eR=0;
+ for(var d=from;d<=to;d=addD(d,1)){if(!fA||d<fA)continue;act++;var gd=goalsAt(d);eW+=Math.max(1,gd.g)/7;eC+=gd.c/7;D.sessions.forEach(function(x){if(x.date!==d||!real(x))return;if(x.t==='s')ses+=x.comp!=null?x.comp/100:1;else if(gd.c)cs++});
   var today=d===t;
   if(sS&&d>=sS&&suppOn(d).length&&(!today||suppOk(d))){sN++;if(suppOk(d))sT++}
-  if(rs&&d>=rs&&(!today||D.rehab.indexOf(d)>-1)){rN++;if(D.rehab.indexOf(d)>-1)rC++}}
- var exp=Math.max(1,D.goal)*act/7,gr=D.goals.r,gc=D.goals.c;
- var r={w:act?Math.min(100,Math.round(ses/exp*100)):null,c:act&&gc?Math.min(100,Math.round(cs/(gc*act/7)*100)):null,s:sN?Math.round(sT/sN*100):null,r:rN&&gr?Math.min(100,Math.round(rC/(gr*rN/7)*100)):null};
+  if(rs&&d>=rs&&(!today||D.rehab.indexOf(d)>-1)){rN++;eR+=gd.r/7;if(gd.r&&D.rehab.indexOf(d)>-1)rC++}}
+ var r={w:act?Math.min(100,Math.round(ses/eW*100)):null,c:act&&eC?Math.min(100,Math.round(cs/eC*100)):null,s:sN?Math.round(sT/sN*100):null,r:rN&&eR?Math.min(100,Math.round(rC/eR*100)):null};
  var av=[r.w,r.c,r.s,r.r].filter(function(x){return x!==null});r.all=av.length?Math.round(av.reduce(function(a,b){return a+b},0)/av.length):null;return r}
 function consist(){
  var t=TODAY();function agg(a,b){return goalsMet(a,b)}
@@ -1131,9 +1134,9 @@ document.addEventListener('click',function(ev){
  else if(a==='suppadd'){V.sheet='suppadd';render()}
  else if(a==='dosupp'){var sn=$('sn').value.trim();if(!sn){toast('Give it a name.');return}D.suppList.push([sn,$('sd').value.trim()||'',$('stm').value,false,TODAY()]);V.sheet=null;save();render()}
  else if(a==='setramp'){D.ramp=+b.dataset.v;D.rampStart=D.ramp?TODAY():null;save();render()}
- else if(a==='goal'){D.goal=Math.min(7,Math.max(1,D.goal+(+b.dataset.d)));save();render()}
- else if(a==='goalr'){D.goals.r=Math.min(7,Math.max(0,D.goals.r+(+b.dataset.d)));save();render()}
- else if(a==='goalc'){D.goals.c=Math.min(14,Math.max(0,D.goals.c+(+b.dataset.d)));save();render()}
+ else if(a==='goal'){goalSet(function(){D.goal=Math.min(7,Math.max(1,D.goal+(+b.dataset.d)))});save();render()}
+ else if(a==='goalr'){goalSet(function(){D.goals.r=Math.min(7,Math.max(0,D.goals.r+(+b.dataset.d)))});save();render()}
+ else if(a==='goalc'){goalSet(function(){D.goals.c=Math.min(14,Math.max(0,D.goals.c+(+b.dataset.d)))});save();render()}
  else if(a==='editplan'){V.plan=b.dataset.id;render()}
  else if(a==='planback'){V.plan=null;render()}
  else if(a==='rotmove'){var nid0=D.rot[D.ri%D.rot.length],ix=D.rot.indexOf(b.dataset.id),nx=ix+(+b.dataset.d);if(nx>=0&&nx<D.rot.length){var tmp=D.rot[ix];D.rot[ix]=D.rot[nx];D.rot[nx]=tmp;D.ri=Math.max(0,D.rot.indexOf(nid0));save();render()}}
