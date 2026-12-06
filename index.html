@@ -209,7 +209,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.10',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.11',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -371,6 +371,46 @@ function aiText(){var t=TODAY(),wk=V.aiW||4,from=addD(t,-7*wk+1),L=[];
  var ws=D.weights.filter(function(w){return w.date>=from}).sort(function(a,b){return a.date<b.date?-1:1});
  L.push('','BODY WEIGHT: '+(ws.length?ws.map(function(w){return w.date.slice(5)+' '+w.kg}).join(', '):'no entries in this period')+(D.target?'. Target '+D.target+' kg.':'.'));
  L.push('','Please answer short and concrete. Ask me if something important is missing.');
+ return L.join('\n')}
+function trainerText(){var t=TODAY(),L=[],f0=firstDay();
+ function mm(x){return fmt(x)}
+ function pl(n,w){return n+' '+w+(n===1?'':'s')}
+ function tsec(s){s=Math.round(s||0);return s>=60&&s%60===0?(s/60)+' min':s>=60?fmt(s)+' min':s+' s'}
+ function srt(a){return a.slice().sort(function(x,y){return x.date<y.date?-1:x.date>y.date?1:0})}
+ L.push('# My full training profile','','Exported '+t+' from my personal workout app "Workout" (version '+VER+'). Units: kg, minutes, seconds. Pain scale 0 to 10.','I want you to act as my personal trainer. Use this as standing context: my goals, current plans, back rehab, history and how consistent I am. I have a back issue and work with a physio, so keep the back in mind and do not diagnose. Ask me if something important is missing.');
+ var ss=srt(D.sessions),str=ss.filter(function(s){return s.t==='s'}),car=ss.filter(function(s){return s.t==='c'});
+ L.push('','## Overview','- Tracking since: '+(f0||'n/a')+(f0?' ('+(diff(f0,t)+1)+' days)':'')+'.','- Logged: '+pl(str.length,'strength session')+', '+pl(car.length,'cardio session')+', '+pl(D.rehab.length,'rehab day')+', '+pl(D.weights.length,'weigh-in')+'.');
+ var lw=srt(D.weights).pop();L.push('- Body weight: '+(lw?lw.kg+' kg on '+lw.date:'not logged')+(D.target?', target '+D.target+' kg':'')+'.');
+ L.push('','## Goals','- Weekly goals: strength '+pl(D.goal,'session')+', rehab '+pl(D.goals.r,'day')+', cardio '+pl(D.goals.c,'session')+'.','- Supplements goal: take all required supplements every day.');
+ if((D.goalLog||[]).length){L.push('- Goal changes: '+D.goalLog.map(function(e){var n=goalsAt(e[0]);return e[0]+' (strength '+e[1].g+'>'+n.g+', rehab '+e[1].r+'>'+n.r+', cardio '+e[1].c+'>'+n.c+')'}).join('; ')+'.')}
+ var gm=goalsMet(addD(t,-27),t),gw=goalsMet(wkStart(t),t);
+ function pc(v){return v==null?'n/a':v+'%'}
+ L.push('- Goals met last 28 days: '+pc(gm.all)+' (strength '+pc(gm.w)+', cardio '+pc(gm.c)+', rehab '+pc(gm.r)+', supplements '+pc(gm.s)+'). This week so far: '+pc(gw.all)+'.','- Streak: '+streak()+' week'+(streak()===1?'':'s')+' in a row with the strength goal met.');
+ if(R())L.push('- Restart after a break: week '+R()+' of the restart ramp (loads about '+Math.round(rampPct()*100)+'%).');
+ if(cycleWeek())L.push('- 12-week cycle: started '+D.cycle.start+', now week '+cycleWeek()+'.');
+ var np=nextPlan();
+ L.push('','## Strength plans','Rotation in order: '+(D.rot.map(function(id){var p=plan(id);return p?p.name:''}).filter(Boolean).join(' > ')||'none')+'. Next up: '+(np?np.name:'n/a')+'.','Format: sets x rep range, rest, weight step, what the app suggests for the next session.');
+ D.plans.filter(function(p){return p.type==='s'}).forEach(function(p){L.push('','### '+p.name+(D.rot.indexOf(p.id)>-1?'':' (not in rotation)'));p.ex.forEach(function(e){L.push('- '+e.n+': '+e.s+' x '+e.r+'-'+(e.rx||e.r)+', rest '+mm(e.rest||150)+', step '+(e.st||2.5)+' kg'+(function(){try{var f=prefill(e);return ', next '+f.w+' kg x '+f.r}catch(er){return ''}})()+(D.flags[e.n]?' [FLAGGED: no automatic increases]':'')+(D.notes[e.n]?' | my note: '+D.notes[e.n]:''))})});
+ if(D.endPlans.length){L.push('','## Cardio presets');D.endPlans.forEach(function(p){L.push('- '+p.name+': '+(p.act||'')+', '+(p.min||0)+' min'+(p.spd?', '+p.spd+' km/h':'')+(p.note?' ('+p.note+')':''))})}
+ L.push('','## Back rehab routines','Rotation in order: '+(D.rrot.map(rpName).join(' > ')||'none')+'. Next up: '+rpName(rhSel())+'.','Format per exercise: work time x sets, rest between sets, get-ready time, pause after.');
+ D.rehabPlans.forEach(function(p){L.push('','### '+p.name+(D.rrot.indexOf(p.id)>-1?'':' (not in rotation)')+': about '+rpMin(p)+' min'+(cyN(p)>1?', '+cyN(p)+' cycles of the whole routine, '+tsec(cyR(p))+' rest between cycles':''));p.ex.forEach(function(x,i){var w=x.w!=null?x.w:x.s,k=x.k||1;L.push('- '+x.n+': '+tsec(w)+' x '+k+(k>1?', rest '+tsec(x.r||0):'')+', get ready '+tsec(gOf(x))+(i<p.ex.length-1?', pause '+tsec(x.p!=null?x.p:10):'')+(x.d?' | '+String(x.d).replace(/\s+/g,' '):''))})});
+ if(D.suppList.length){L.push('','## Supplements');D.suppList.forEach(function(x){L.push('- '+x[0]+': '+(x[1]||'')+', '+(x[2]==='pm'?'evening':'morning')+(x[3]?', required':', optional')+(x[4]?' (since '+x[4]+')':''))});
+  var sd=0,nd=0;for(var d=addD(t,-27);d<=t;d=addD(d,1)){if(!f0||d<f0)continue;nd++;if(suppOk(d))sd++}L.push('- All required taken on '+sd+' of '+nd+' days in the last 28 days.')}
+ var is=D.issues||[];if(is.length){L.push('','## Issues and pain notes');is.slice().sort(function(a,b){return a.date<b.date?-1:1}).forEach(function(i){L.push('- '+i.date+' '+(i.ex==='Other'?'general':i.ex)+', '+['','mild','moderate','strong'][i.sev||1]+(i.res?' (resolved)':' (OPEN)')+': '+(i.text||'no text'))})}
+ var ps=ss.filter(function(s){return s.pain!=null});
+ if(ps.length||ss.some(function(s){return s.morn})){var p28=ps.filter(function(s){return s.date>=addD(t,-27)});L.push('','## Back pain summary','- Average pain after sessions: all time '+f1(ps.reduce(function(a,s){return a+s.pain},0)/Math.max(1,ps.length))+' ('+ps.length+' sessions), last 28 days '+(p28.length?f1(p28.reduce(function(a,s){return a+s.pain},0)/p28.length):'n/a')+'.','- Sessions with pain above 5: '+ps.filter(function(s){return s.pain>5}).length+'.','- Next morning worse: '+pl(ss.filter(function(s){return s.morn==='worse'}).length,'time')+', back to normal: '+pl(ss.filter(function(s){return s.morn&&s.morn!=='worse'}).length,'time')+'.')}
+ var ex={};str.forEach(function(s){(s.ex||[]).forEach(function(e){var ws=(e.sets||[]).filter(function(z){return z.t!=='w'&&z.r>0});if(!ws.length)return;var top=ws.reduce(function(a,z){return e1(z.w,z.r)>e1(a.w,a.r)?z:a});var o=ex[e.n]||(ex[e.n]={n:0,first:null,last:null,best:null});o.n++;var r={d:s.date,w:+top.w,r:top.r,e:e1(top.w,top.r)};if(!o.first)o.first=r;o.last=r;if(!o.best||r.e>o.best.e)o.best=r})});
+ var en=Object.keys(ex).sort();if(en.length){L.push('','## Lift progress (top working set per session; e1RM = estimated one-rep max)');en.forEach(function(k){var o=ex[k];L.push('- '+k+': '+o.n+' session'+(o.n>1?'s':'')+'. First '+o.first.d+' '+o.first.w+'x'+o.first.r+', latest '+o.last.d+' '+o.last.w+'x'+o.last.r+', best e1RM '+Math.round(o.best.e)+' kg ('+o.best.w+'x'+o.best.r+' on '+o.best.d+').')})}
+ if(f0){L.push('','## Weekly summary (week starting Monday)','Week | strength | cardio | rehab days | avg pain');var wk=wkStart(f0);while(wk<=t){var we=addD(wk,6),s2=ss.filter(function(s){return s.date>=wk&&s.date<=we}),p2=s2.filter(function(s){return s.pain!=null});L.push(wk+' | '+s2.filter(function(s){return s.t==='s'}).length+' | '+s2.filter(function(s){return s.t==='c'}).length+' | '+D.rehab.filter(function(d){return d>=wk&&d<=we}).length+' | '+(p2.length?f1(p2.reduce(function(a,s){return a+s.pain},0)/p2.length):'-'));wk=addD(wk,7)}}
+ L.push('','## All sessions (oldest first; w = warm-up set, RIR = reps in reserve)');if(!ss.length)L.push('- none');
+ ss.forEach(function(x){var dn=DN[(pd(x.date).getDay()+6)%7];
+  if(x.t==='c'){L.push(x.date+' '+dn+' | Cardio | '+String(x.name||'').replace('Cardio: ','')+' | '+(x.min||0)+' min'+(x.spd?' | '+x.spd+' km/h':'')+(x.eff?' | effort '+x.eff+'/10':'')+(x.pain!=null?' | back pain '+x.pain:'')+(x.note?' | note: '+x.note:''));return}
+  L.push(x.date+' '+dn+' | Strength | '+x.name+(x.sdur||x.dur?' | '+(x.sdur||x.dur)+' min':'')+(x.comp!=null?' | '+x.comp+'% of planned sets':'')+(real(x)?'':' (not counted, under 20%)')+(x.pain!=null?' | back pain after '+x.pain:'')+(x.morn?' | next morning: '+(x.morn==='worse'?'worse':'back to normal'):'')+((x.pr||[]).length?' | new records: '+x.pr.join(', '):'')+(x.note?' | note: '+x.note:''));
+  (x.ex||[]).forEach(function(e){var hd=(e.sets||[]).some(function(z){return z.d!=null}),st=(e.sets||[]).filter(function(z){return hd?z.d:z.r}).map(function(z){return (z.t==='w'?'w ':'')+(+z.w)+'x'+z.r+(z.rir!=null?' @'+z.rir+'RIR':'')}).join(', ');if(st)L.push('  - '+e.n+(e.orig?' (swapped from '+e.orig+')':'')+': '+st)})});
+ var rd=D.rehab.slice().sort();L.push('','## Rehab log ('+rd.length+' days)');if(!rd.length)L.push('- none');
+ rd.forEach(function(d){var pl=rpl((D.rehabLog||{})[d]);L.push('- '+d+(pl?' '+pl.name:'')+(D.rehabDur[d]?', '+D.rehabDur[d]+' min':''))});
+ var ws=srt(D.weights);L.push('','## Body weight log');L.push(ws.length?ws.map(function(w){return w.date+' '+w.kg}).join(', '):'- none');
+ L.push('','End of profile. Answer short and concrete.');
  return L.join('\n')}
 function copyText(tx){if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(tx);return Promise.reject()}
 function real(x){return !(x&&x.t==='s'&&x.comp!=null&&x.comp<20)}
@@ -740,7 +780,7 @@ function sub(){
   h+='<div class="h1">Ask Claude</div><div class="mut sm lh">Copies a text summary of your training. Paste it into a chat with Claude and get suggestions. Nothing is sent from the app itself.</div>';
   h+='<div class="card"><div class="mut sm">Question</div><div class="row wrap" style="gap:6px">'+AIQ.map(function(x){return '<button class="chip'+((V.aiQ||'plan')===x[0]?' on':'')+'" style="min-height:40px" data-a="aiq" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div><div class="mut sm" style="margin-top:8px">Period</div><div class="row wrap" style="gap:6px">'+[2,4,8,12].map(function(w){return '<button class="chip'+((V.aiW||4)===w?' on':'')+'" style="min-height:40px" data-a="aiw" data-v="'+w+'">'+w+' wk</button>'}).join('')+'</div></div>';
   h+='<button class="btn" data-a="aicopy">Copy for Claude</button>'+(navigator.share?'<button class="btn ghost s" data-a="aishare">Share to Claude app</button>':'');
-  h+='<div class="dim xs lh">Contains sessions, weights, reps, back pain, issues, rehab, supplements and body weight. No name. '+tx.length+' characters.</div><div class="card"><div class="mut xs" style="margin-bottom:6px">Preview</div><textarea class="tx" id="aitx" readonly style="min-height:260px;font-size:12px;font-family:ui-monospace,Menlo,monospace">'+esc(tx)+'</textarea></div>';
+  h+='<div class="dim xs lh">Contains sessions, weights, reps, back pain, issues, rehab, supplements and body weight. No name. '+tx.length+' characters.</div><div class="card"><div class="mut xs" style="margin-bottom:6px">Preview</div><textarea class="tx" id="aitx" readonly style="min-height:260px;font-size:12px;font-family:ui-monospace,Menlo,monospace">'+esc(tx)+'</textarea></div><div class="h1" style="font-size:24px;margin-top:18px">Full trainer profile</div><div class="mut sm lh">Everything a personal trainer needs, all history: goals, strength plans and rotation, rehab routines and cycles, supplements, issues, back pain, lift progress, every session and body weight. Add it to a Claude project as a file or paste it in once.</div><button class="btn" data-a="tpdl">Download profile file</button><button class="btn ghost s" data-a="tpcopy">Copy full profile</button>';
  }else if(k==='review'){
   var t=TODAY(),f0=firstDay(),from=f0&&f0>addD(t,-27)?f0:addD(t,-27),nd=diff(from,t)+1,ss=D.sessions.filter(function(s){return s.date>=from&&s.date<=t}),str=ss.filter(function(s){return s.t==='s'}).length,cd=ss.length-str;
   var rd=D.rehab.filter(function(d){return d>=from&&d<=t}).length,ps=ss.filter(function(s){return s.pain!=null}),av=ps.length?ps.reduce(function(a,s){return a+s.pain},0)/ps.length:null,hp=ps.filter(function(s){return s.pain>5}).length;
@@ -1161,6 +1201,8 @@ document.addEventListener('click',function(ev){
  else if(a==='aiq'){V.aiQ=b.dataset.v;render()}
  else if(a==='aiw'){V.aiW=+b.dataset.v;render()}
  else if(a==='aicopy'){var at=aiText();copyText(at).then(function(){toast('Copied. Paste it into a chat with Claude.')},function(){var ta=$('aitx');if(ta){ta.removeAttribute('readonly');ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length)}toast('Select all and copy from the preview.')})}
+ else if(a==='tpdl'){try{var tb=new Blob([trainerText()],{type:'text/markdown'}),tu=URL.createObjectURL(tb),ta2=document.createElement('a');ta2.href=tu;ta2.download='training-profile-'+TODAY()+'.md';document.body.appendChild(ta2);ta2.click();setTimeout(function(){document.body.removeChild(ta2);URL.revokeObjectURL(tu)},500);toast('Saved. Upload the file to your Claude project.')}catch(er){toast('Download failed. Use Copy full profile.')}}
+ else if(a==='tpcopy'){copyText(trainerText()).then(function(){toast('Copied. Paste it into your Claude project.')},function(){toast('Copy failed. Use Download profile file.')})}
  else if(a==='aishare'){navigator.share({text:aiText()}).catch(function(){})}
  else if(a==='calsup'){V.calSup=1;render()}
  else if(a==='suppd'){var sa2=D.supp[V.sel]||(D.supp[V.sel]=[]);sa2[i]=!sa2[i];save();render()}
