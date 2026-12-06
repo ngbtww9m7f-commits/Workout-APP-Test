@@ -209,7 +209,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.9',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.10',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -486,10 +486,11 @@ function calWeek(){var a=wkStart(V.sel),t=TODAY(),h='<div class="card"><div clas
   h+='<button data-a="day" data-d="'+d+'" style="min-height:58px;'+(V.sel===d?'background:rgba(61,155,255,.08);':'')+'"><div style="width:52px"><div class="xs mut">'+DN[i]+'</div><div style="font-size:18px;font-weight:600;'+(d===t?'color:#9CCBFF':'')+'">'+pd(d).getDate()+'</div></div><div class="xs" style="flex:1;display:flex;flex-wrap:wrap;gap:4px 10px">'+(bits.join('')||'<span class="dim">Rest</span>')+'</div></button>'}
  return h+'</div></div>'}
 function calYear(){var y=+V.month.slice(0,4),t=TODAY(),h='<div class="card"><div class="row sp" style="margin-bottom:10px"><button class="step" data-a="calnav" data-d="-1" aria-label="Previous year">&lsaquo;</button><div style="font-size:19px;font-weight:600">'+y+'</div><button class="step" data-a="calnav" data-d="1" aria-label="Next year">&rsaquo;</button></div><div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px">';
- for(var m=0;m<12;m++){var off=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),c='';for(var b=0;b<off;b++)c+='<i></i>';
-  for(var d=1;d<=days;d++){var ds=y+'-'+('0'+(m+1)).slice(-2)+'-'+('0'+d).slice(-2),n=dayInfo(ds),col=n.s.some(function(x){return x.t==='s'})?'#3D9BFF':n.s.length?'#22D3EE':(n.r?'#34D399':(ds<=t?'#1C2128':'#0E1114'));c+='<i style="background:'+col+'"></i>'}
+ var f0=firstDay(),sOn=D.suppList.length&&f0;for(var m=0;m<12;m++){var off=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),c='';for(var b=0;b<off;b++)c+='<i></i>';
+  for(var d=1;d<=days;d++){var ds=y+'-'+('0'+(m+1)).slice(-2)+'-'+('0'+d).slice(-2),n=dayInfo(ds),cs=[];if(n.s.some(function(x){return x.t==='s'}))cs.push('#3D9BFF');if(n.s.some(function(x){return x.t==='c'}))cs.push('#22D3EE');if(n.r)cs.push('#34D399');if(sOn&&ds>=f0&&ds<=t&&suppOk(ds))cs.push('#A3E635');c+='<i style="background:'+yFill(cs,ds<=t?'#1C2128':'#0E1114')+'"></i>'}
   h+='<button data-a="ymonth" data-m="'+y+'-'+('0'+(m+1)).slice(-2)+'" style="display:block"><div class="xs" style="font-weight:600;margin-bottom:4px">'+MN[m].slice(0,3)+'</div><div class="yg">'+c+'</div></button>'}
- return h+'</div><div class="row xs mut" style="gap:12px;margin-top:10px"><span style="color:#3D9BFF">Strength</span><span style="color:#22D3EE">Cardio only</span><span style="color:#34D399">Rehab only</span></div></div>'}
+ return h+'</div><div class="row xs mut" style="gap:12px;margin-top:10px"><span style="color:#3D9BFF">Strength</span><span style="color:#22D3EE">Cardio</span><span style="color:#34D399">Rehab</span><span style="color:#A3E635">Supps</span></div><div class="xs dim" style="margin-top:4px">A day with several activities is split into one stripe per activity.</div></div>'}
+function yFill(cs,e){if(!cs.length)return e;if(cs.length===1)return cs[0];var w=100/cs.length;return 'linear-gradient(90deg,'+cs.map(function(c,i){return c+' '+(i*w).toFixed(2)+'% '+((i+1)*w).toFixed(2)+'%'}).join(',')+')'}
 function calMonth(){
  var ym=V.month.split('-'),y=+ym[0],m=+ym[1]-1,off=(new Date(y,m,1).getDay()+6)%7,days=new Date(y,m+1,0).getDate(),t=TODAY();
  var h='';
