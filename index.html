@@ -209,7 +209,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.11',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.14',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -1035,7 +1035,7 @@ document.addEventListener('click',function(ev){
  else if(a==='back'){if(V.li!=null&&V.sub==='lib'){V.li=null;render()}else go(V.subBack==='more'?'more':V.subBack)}
  else if(a==='w'){var s=dr.ex[i].sets[j];s.w=Math.max(0,+(s.w+(+b.dataset.d)*dr.ex[i].st).toFixed(2));save();render()}
  else if(a==='stype'){var s1=dr.ex[i].sets[j],o=['n','w','d','f'];s1.t=o[(o.indexOf(s1.t||'n')+1)%4];planSync(i);save();render()}
- else if(a==='done'){var s2=dr.ex[i].sets[j];s2.d=s2.d?0:1;if(s2.d&&!dr.t0)dr.t0=Date.now();if(s2.d){dr.lastSet=Date.now();V.timerEnd=0}if(s2.d&&s2.t!=='w'&&!dr.ex[i].ss){V.timerEnd=Date.now()+(dr.ex[i].rest||defRest(dr.ex[i].n))*1000;V.rb=0}save();render()}
+ else if(a==='done'){var s2=dr.ex[i].sets[j];s2.d=s2.d?0:1;if(s2.d&&!dr.t0)dr.t0=Date.now();if(s2.d){dr.lastSet=Date.now();V.timerEnd=0}if(s2.d&&s2.t!=='w'&&!dr.ex[i].ss){V.timerEnd=Date.now()+(dr.ex[i].rest||defRest(dr.ex[i].n))*1000;V.rb=0}var wsd=dr.ex[i].sets.filter(function(q){return q.t!=='w'});if(s2.d&&s2.t!=='w'&&wsd.length&&wsd.every(function(q){return q.d})){V.exOpen[i]=false;if(V.exMenu===i)V.exMenu=null;if(V.restEd===i)V.restEd=null}save();render()}
  else if(a==='addset'){var L=dr.ex[i].sets;L.push({w:L[L.length-1].w,r:L[L.length-1].r,d:0,t:'n'});planSync(i);save();render()}
  else if(a==='rmset'){dr.ex[i].sets.pop();planSync(i);save();render()}
  else if(a==='ss'){dr.ex[i].ss=dr.ex[i].ss?0:1;save();render()}
