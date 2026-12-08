@@ -210,7 +210,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.17',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.18',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
