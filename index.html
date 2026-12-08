@@ -166,7 +166,7 @@ function seed(){return{v:1,
  rot:['A','L','B','C'],ri:0,
  base:{'Bench press':[80,8],'Cable row, seated':[70,8],'Lat pulldown':[75,8],'Leg press, seated incline':[190,8]},
  ramp:1,goal:3,sessions:[],draft:null,rehab:[],rehabLog:{},supp:{},weights:[],pause:false,
- suppList:[['Creatine','5 g','am',true],['Omega-3','2 capsules','am',false],['Collagen','15 g','am',false],['Zinc','1 tablet','pm',false],['Magnesium','1 capsule','pm',false]],suppGone:[],goalLog:[],rampStart:null,pauseLog:[],tagOv:{},blocks:[],block:null,goals:{r:7,c:1},favs:{},
+ suppList:[['Creatine','5 g','am',true],['Omega-3','2 capsules','am',false],['Collagen','15 g','am',false],['Zinc','1 tablet','pm',false],['Magnesium','1 capsule','pm',false]],suppGone:[],goalLog:[],planLog:[],planLogFrom:TODAY(),rampStart:null,pauseLog:[],tagOv:{},blocks:[],block:null,goals:{r:7,c:1},favs:{},
  lastBackup:null,target:null,customEx:[],flags:{},notes:{},issues:[],cycle:{start:null},imgOv:{},rehabDur:{},rehabSel:'A',rrot:['A','B'],rehabPlans:[{id:'A',name:'Routine A',ex:RH.A.map(function(x){return{n:x[0],d:x[1],s:x[2],w:x[2],k:1,r:0,g:5,p:10}})},{id:'B',name:'Routine B',ex:RH.B.map(function(x){return{n:x[0],d:x[1],s:x[2],w:x[2],k:1,r:0,g:5,p:10}})}],endPlans:[{id:'e1',name:'Easy bike',act:'Cycling',min:30,spd:'',note:'Easy pace, you can still talk.'},{id:'e2',name:'Easy walk',act:'Walking',min:40,spd:'',note:''},{id:'e3',name:'Incline walk',act:'Incline walk',min:30,spd:'',note:'Low incline, upright.'},{id:'e4',name:'Easy row',act:'Rowing',min:20,spd:'',note:'Smooth strokes, no rounding.'},{id:'e5',name:'Easy swim',act:'Swimming',min:30,spd:'',note:''}]}}
 function migrate(o){var s=seed();if(o.rrot===undefined&&Array.isArray(o.rehabPlans))o.rrot=o.rehabPlans.filter(function(p){return p&&p.id}).map(function(p){return p.id});for(var k in s)if(o[k]===undefined)o[k]=s[k];
  sanitize(o,s);
@@ -183,8 +183,9 @@ function migrate(o){var s=seed();if(o.rrot===undefined&&Array.isArray(o.rehabPla
 function num(x,d,lo,hi){x=parseFloat(String(x).replace(',','.'));if(!isFinite(x))return d;if(lo!=null&&x<lo)x=lo;if(hi!=null&&x>hi)x=hi;return x}
 function isDate(x){return typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x)}
 function sanitize(o,sd){
- ['plans','rot','sessions','rehab','weights','suppList','customEx','issues','rehabPlans','endPlans','pauseLog','blocks','suppGone','goalLog'].forEach(function(k){if(!Array.isArray(o[k]))o[k]=sd[k]});
+ ['plans','rot','sessions','rehab','weights','suppList','customEx','issues','rehabPlans','endPlans','pauseLog','blocks','suppGone','goalLog','planLog'].forEach(function(k){if(!Array.isArray(o[k]))o[k]=sd[k]});
  ['supp','rehabLog','rehabDur','flags','notes','imgOv','tagOv','base','cycle'].forEach(function(k){if(!o[k]||typeof o[k]!=='object'||Array.isArray(o[k]))o[k]=sd[k]});
+ o.planLog=o.planLog.filter(function(e){return e&&isDate(e.d)&&typeof e.m==='string'});if(!isDate(o.planLogFrom))o.planLogFrom=o.planLog.length?o.planLog[0].d:TODAY();
  o.plans=o.plans.filter(function(p){return p&&p.id&&p.name});
  o.plans.forEach(function(p){if(p.type!=='c'){p.type='s';p.ex=(Array.isArray(p.ex)?p.ex:[]).filter(function(e){return e&&e.n});p.ex.forEach(function(e){e.s=num(e.s,3,1,20);e.r=num(e.r,8,1,100);e.st=num(e.st,2.5,.25,50);e.w=num(e.w,20,0,1000);if(e.rx!=null)e.rx=Math.max(e.r,num(e.rx,e.r,1,100));if(e.rest!=null)e.rest=num(e.rest,90,15,900)})}});
  if(!o.plans.length)o.plans=sd.plans;
@@ -209,7 +210,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.13',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.14',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -244,6 +245,20 @@ function toast(t){var e=$('toast');e.textContent=t;e.classList.add('show');clear
 function go(v,s,back){V.view=v;V.sub=s||null;if(back)V.subBack=back;V.sheet=null;render();$('screen').scrollTop=0}
 function plan(id){return D.plans.filter(function(p){return p.id===id})[0]}
 function nextPlan(){return D.rot.length?plan(D.rot[D.ri%D.rot.length]):null}
+function plogNow(){var n=new Date();return{d:iso(n),t:('0'+n.getHours()).slice(-2)+':'+('0'+n.getMinutes()).slice(-2)}}
+function plog(k,m){var L=D.planLog||(D.planLog=[]),n=plogNow();L.push({d:n.d,t:n.t,k:k,m:m});if(L.length>3000)L.splice(0,L.length-3000)}
+function plogV(k,key,lbl,a,b){var L=D.planLog||(D.planLog=[]),n=plogNow(),l=L[L.length-1];a=String(a);b=String(b);
+ if(l&&l.key===key&&l.d===n.d){if(l.a===b){L.pop();return}l.b=b;l.t=n.t;l.m=plogM(lbl,l.a,b);return}
+ if(a===b)return;L.push({d:n.d,t:n.t,k:k,m:plogM(lbl,a,b),key:key,a:a,b:b});if(L.length>3000)L.splice(0,L.length-3000)}
+function plogM(l,a,b){return / order$/.test(l)?l+' changed. Before: '+a+'. Now: '+b+'.':l+' changed from '+a+' to '+b}
+function ordS(a){return a.map(function(x){return x.n}).join(' > ')}
+function rotS(){return D.rot.map(function(id){var p=plan(id);return p?p.name:'?'}).join(' > ')}
+function rrotS(){return D.rrot.map(rpName).join(' > ')}
+function plogLines(){return (D.planLog||[]).map(function(e){return '- '+e.d+' '+e.t+' | '+e.k+' | '+e.m})}
+function planLogText(){var L=['# Plan change log','','Exported '+TODAY()+' from my workout app "Workout" (version '+VER+'). Logging started '+(D.planLogFrom||'n/a')+'.','Every change I made to my plans, oldest first: exercise order, swaps for one day or for good, added or removed exercises, sets, reps, rest, rotation order and back rehab routines. "Today only" means the plan itself stayed the same.',''];
+ var pl=plogLines();L.push(pl.length?pl.join('\n'):'- No changes logged yet.');
+ if((D.goalLog||[]).length){L.push('','## Weekly goal changes');D.goalLog.forEach(function(e){var n=goalsAt(e[0]);L.push('- '+e[0]+': strength '+e[1].g+' > '+n.g+', rehab '+e[1].r+' > '+n.r+', cardio '+e[1].c+' > '+n.c)})}
+ return L.join('\n')}
 function f1(x){return (Math.round(x*10)/10).toString()}
 function fmt(s){s=Math.max(0,Math.round(s));return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
 function e1(w,r){return r<=1?w:w*(1+r/30)}
@@ -341,6 +356,7 @@ function dayTimes(d){var o={tot:0,s:0,r:0,c:0,n:0};D.blocks.forEach(function(b){
 function startSession(id){
  var p=plan(id);if(!p)return;
  if(p.type==='c'){V.cpreset=null;go('sub','endur',V.view==='workout'?'workout':'home');return}
+ var np0=nextPlan();if(np0&&np0.id!==id&&p.type==='s')plog('Today only','Did '+p.name+' instead of next-up '+np0.name);
  V.exOpen={};V.exMenu=null;blk();D.draft={pid:id,date:TODAY(),name:p.name,ex:p.ex.map(mkEx),t0:Date.now(),sub:0};save();go('workout')}
 var AIQ=[['plan','Next week','Look at my data and tell me what to adjust next week: loads, sets, exercises, rest. Be concrete per exercise.'],['stall','Stalling lifts','Which lifts are stalling or going backwards, and what should I change for each?'],['back','Back check','Look at my back pain, morning checks and issues. Which exercises or loads might be a problem? I am not asking for a diagnosis.'],['plan2','Review my plans','Review my plans and rotation: volume per muscle per week, balance, frequency. What would you change?'],['free','Own question','']];
 function aiText(){var t=TODAY(),wk=V.aiW||4,from=addD(t,-7*wk+1),L=[];
@@ -410,6 +426,7 @@ function trainerText(){var t=TODAY(),L=[],f0=firstDay();
  var rd=D.rehab.slice().sort();L.push('','## Rehab log ('+rd.length+' days)');if(!rd.length)L.push('- none');
  rd.forEach(function(d){var pl=rpl((D.rehabLog||{})[d]);L.push('- '+d+(pl?' '+pl.name:'')+(D.rehabDur[d]?', '+D.rehabDur[d]+' min':''))});
  var ws=srt(D.weights);L.push('','## Body weight log');L.push(ws.length?ws.map(function(w){return w.date+' '+w.kg}).join(', '):'- none');
+ L.push('','## Plan change log (oldest first; logged since '+(D.planLogFrom||'n/a')+')','Changes I made to plans: order, swaps (today only or permanent), added or removed exercises, sets, reps, rest, rotation, rehab routines.');var pll=plogLines();if(pll.length)pll.forEach(function(x){L.push(x)});else L.push('- none yet');
  L.push('','End of profile. Answer short and concrete.');
  return L.join('\n')}
 function copyText(tx){if(navigator.clipboard&&navigator.clipboard.writeText)return navigator.clipboard.writeText(tx);return Promise.reject()}
@@ -781,6 +798,7 @@ function sub(){
   h+='<div class="card"><div class="mut sm">Question</div><div class="row wrap" style="gap:6px">'+AIQ.map(function(x){return '<button class="chip'+((V.aiQ||'plan')===x[0]?' on':'')+'" style="min-height:40px" data-a="aiq" data-v="'+x[0]+'">'+x[1]+'</button>'}).join('')+'</div><div class="mut sm" style="margin-top:8px">Period</div><div class="row wrap" style="gap:6px">'+[2,4,8,12].map(function(w){return '<button class="chip'+((V.aiW||4)===w?' on':'')+'" style="min-height:40px" data-a="aiw" data-v="'+w+'">'+w+' wk</button>'}).join('')+'</div></div>';
   h+='<button class="btn" data-a="aicopy">Copy for Claude</button>'+(navigator.share?'<button class="btn ghost s" data-a="aishare">Share to Claude app</button>':'');
   h+='<div class="dim xs lh">Contains sessions, weights, reps, back pain, issues, rehab, supplements and body weight. No name. '+tx.length+' characters.</div><div class="card"><div class="mut xs" style="margin-bottom:6px">Preview</div><textarea class="tx" id="aitx" readonly style="min-height:260px;font-size:12px;font-family:ui-monospace,Menlo,monospace">'+esc(tx)+'</textarea></div><div class="h1" style="font-size:24px;margin-top:18px">Full trainer profile</div><div class="mut sm lh">Everything a personal trainer needs, all history: goals, strength plans and rotation, rehab routines and cycles, supplements, issues, back pain, lift progress, every session and body weight. Add it to a Claude project as a file or paste it in once.</div><button class="btn" data-a="tpdl">Download profile file</button><button class="btn ghost s" data-a="tpcopy">Copy full profile</button>';
+  var plg=(D.planLog||[]).slice(-8).reverse();h+='<div class="h1" style="font-size:24px;margin-top:18px">Plan change log</div><div class="mut sm lh">For your trainer: every change to exercise order, swaps for today or for good, added or removed exercises, sets, reps, rest, rotation and rehab routines, with date and time. Also included in the full profile. Logging since '+esc(D.planLogFrom||TODAY())+', '+(D.planLog||[]).length+' change'+((D.planLog||[]).length===1?'':'s')+'.</div>'+(plg.length?'<div class="card list" style="padding:4px 16px">'+plg.map(function(e){return '<div style="display:block;padding:10px 0"><div class="dim xs">'+esc(e.d+' '+e.t)+' &middot; '+esc(e.k)+'</div><div class="sm lh">'+esc(e.m)+'</div></div>'}).join('')+'</div>':'<div class="card mut sm">No changes logged yet.</div>')+'<button class="btn" data-a="cldl">Download change log</button><button class="btn ghost s" data-a="clcopy">Copy change log</button>';
  }else if(k==='review'){
   var t=TODAY(),f0=firstDay(),from=f0&&f0>addD(t,-27)?f0:addD(t,-27),nd=diff(from,t)+1,ss=D.sessions.filter(function(s){return s.date>=from&&s.date<=t}),str=ss.filter(function(s){return s.t==='s'}).length,cd=ss.length-str;
   var rd=D.rehab.filter(function(d){return d>=from&&d<=t}).length,ps=ss.filter(function(s){return s.pain!=null}),av=ps.length?ps.reduce(function(a,s){return a+s.pain},0)/ps.length:null,hp=ps.filter(function(s){return s.pain>5}).length;
@@ -886,6 +904,7 @@ function tick2(){var e=$('rest');if(e){var rt=restTxt();e.textContent=rt[0];e.st
  var w=$('swv');if(w)w.textContent=fmt(V.sw.acc+(V.sw.run?(Date.now()-V.sw.start)/1000:0))}
 
 /* ---------- actions ---------- */
+var RHF={k:'sets',w:'work time (s)',r:'rest between sets (s)',g:'get ready (s)',p:'pause after (s)'};
 function rpl(id){return D.rehabPlans.filter(function(p){return p.id===id})[0]}
 function rhSel(){return rpl(D.rehabSel)?D.rehabSel:(D.rehabPlans[0]?D.rehabPlans[0].id:null)}
 function rrNext(id){var i=D.rrot.indexOf(id);return i<0?null:D.rrot[(i+1)%D.rrot.length]}
@@ -966,19 +985,19 @@ document.addEventListener('change',function(ev){
  else if(a==='iex'){V.iss.ex=v}
  else if(a==='win'){var n=parseFloat(String(v).replace(',','.'));if(!isNaN(n)&&dr){dr.ex[i].sets[j].w=Math.max(0,n);save()}}
  else if(a==='rin'){var m=parseInt(v,10);if(!isNaN(m)&&dr){dr.ex[i].sets[j].r=Math.max(0,m);save()}}
- else if(a==='pname'){plan(V.plan).name=v.trim()||'Plan';save()}
- else if(a==='exs'){plan(V.plan).ex[i].s=Math.max(1,parseInt(v,10)||3);save()}
- else if(a==='exr'){var pe=plan(V.plan).ex[i];pe.r=Math.max(1,parseInt(v,10)||10);if((pe.rx||0)<pe.r)pe.rx=pe.r;save()}
- else if(a==='exrx'){var pe2=plan(V.plan).ex[i];pe2.rx=Math.max(pe2.r,parseInt(v,10)||pe2.r);save()}
- else if(a==='exrest'){plan(V.plan).ex[i].rest=Math.max(15,parseInt(v,10)||90);save()}
- else if(a==='exst'){plan(V.plan).ex[i].st=Math.max(.25,parseFloat(String(v).replace(',','.'))||2.5);save()}
- else if(a==='rpname'){rpl(V.rp).name=v.trim()||'Rehab plan';save()}
+ else if(a==='pname'){var pn0=plan(V.plan).name;plan(V.plan).name=v.trim()||'Plan';plogV('Plan','pname:'+V.plan,'Plan name',pn0,plan(V.plan).name);save()}
+ else if(a==='exs'){var pq=plan(V.plan),pqe=pq.ex[i],o1=pqe.s;pqe.s=Math.max(1,parseInt(v,10)||3);plogV('Plan','s:'+V.plan+':'+pqe.n,pq.name+': sets for '+pqe.n,o1,pqe.s);save()}
+ else if(a==='exr'){var pe=plan(V.plan).ex[i],o2=pe.r+'-'+(pe.rx||pe.r);pe.r=Math.max(1,parseInt(v,10)||10);if((pe.rx||0)<pe.r)pe.rx=pe.r;plogV('Plan','r:'+V.plan+':'+pe.n,plan(V.plan).name+': rep range for '+pe.n,o2,pe.r+'-'+pe.rx);save()}
+ else if(a==='exrx'){var pe2=plan(V.plan).ex[i],o3=pe2.r+'-'+(pe2.rx||pe2.r);pe2.rx=Math.max(pe2.r,parseInt(v,10)||pe2.r);plogV('Plan','r:'+V.plan+':'+pe2.n,plan(V.plan).name+': rep range for '+pe2.n,o3,pe2.r+'-'+pe2.rx);save()}
+ else if(a==='exrest'){var pe4=plan(V.plan).ex[i],o4=pe4.rest||defRest(pe4.n);pe4.rest=Math.max(15,parseInt(v,10)||90);plogV('Plan','rest:'+V.plan+':'+pe4.n,plan(V.plan).name+': rest (s) for '+pe4.n,o4,pe4.rest);save()}
+ else if(a==='exst'){var pe5=plan(V.plan).ex[i],o5=pe5.st||2.5;pe5.st=Math.max(.25,parseFloat(String(v).replace(',','.'))||2.5);plogV('Plan','st:'+V.plan+':'+pe5.n,plan(V.plan).name+': weight step (kg) for '+pe5.n,o5,pe5.st);save()}
+ else if(a==='rpname'){var rn9=rpl(V.rp).name;rpl(V.rp).name=v.trim()||'Rehab plan';plogV('Rehab','rpname:'+V.rp,'Rehab plan name',rn9,rpl(V.rp).name);save()}
  else if(a==='rpd'){rpl(V.rp).ex[i].d=v;save()}
- else if(a==='rps'){rpl(V.rp).ex[i].s=Math.max(5,parseInt(v,10)||60);save()}
- else if(/^rp[kwrgp]$/.test(a)){var rx2=rpl(V.rp).ex[i],fld=a.slice(2),lim={k:[1,20,1],w:[3,3600,60],r:[0,600,0],g:[0,120,5],p:[0,600,10]}[fld],nv=parseInt(v,10);rx2[fld]=isNaN(nv)?lim[2]:Math.min(lim[1],Math.max(lim[0],nv));if(fld==='w')rx2.s=rx2[fld];save();render()}
+ else if(a==='rps'){var rq=rpl(V.rp).ex[i],o10=rq.s;rq.s=Math.max(5,parseInt(v,10)||60);plogV('Rehab','rx:'+V.rp+':'+rq.n+':w',rpl(V.rp).name+': '+RHF.w+' for '+rq.n,o10,rq.s);save()}
+ else if(/^rp[kwrgp]$/.test(a)){var rx2=rpl(V.rp).ex[i],fld=a.slice(2),lim={k:[1,20,1],w:[3,3600,60],r:[0,600,0],g:[0,120,5],p:[0,600,10]}[fld],nv=parseInt(v,10),o9=rx2[fld]!=null?rx2[fld]:(fld==='w'?rx2.s:lim[2]);rx2[fld]=isNaN(nv)?lim[2]:Math.min(lim[1],Math.max(lim[0],nv));if(fld==='w')rx2.s=rx2[fld];plogV('Rehab','rx:'+V.rp+':'+rx2.n+':'+fld,rpl(V.rp).name+': '+RHF[fld]+' for '+rx2.n,o9,rx2[fld]);save();render()}
  else if(a==='epname'){epl(V.ep).name=v.trim()||'Preset';save()}
- else if(a==='epact'){epl(V.ep).act=v;save()}
- else if(a==='epmin'){epl(V.ep).min=Math.max(1,parseInt(v,10)||30);save()}
+ else if(a==='epact'){var ea=epl(V.ep),o12=ea.act;ea.act=v;plogV('Cardio','eact:'+V.ep,ea.name+': activity',o12,v);save()}
+ else if(a==='epmin'){var em=epl(V.ep),o13=em.min;em.min=Math.max(1,parseInt(v,10)||30);plogV('Cardio','emin:'+V.ep,em.name+': minutes',o13,em.min);save()}
  else if(a==='epspd'){epl(V.ep).spd=v.trim();save()}
  else if(a==='epnote'){epl(V.ep).note=v.trim();save()}
  else if(a==='rdplan'){D.rehabLog[V.sel]=v;save()}
@@ -999,7 +1018,7 @@ document.addEventListener('change',function(ev){
  function move(y){if(!G)return;G.y=y;var sc=$('screen');if(y<100)sc.scrollTop-=10;else if(y>window.innerHeight-120)sc.scrollTop+=10;var ds=sc.scrollTop-G.s0,dy=y-G.y0+ds;G.card.style.transform='translateY('+dy+'px)';var r0=G.rects[G.from],mid=r0.top+r0.height/2+dy,to=0;
   G.rects.forEach(function(r,i){if(mid>r.top+r.height/2)to=i});if(to<G.from){to=0;G.rects.forEach(function(r,i){if(mid>r.top+r.height/2)to=i+1});to=Math.min(to,G.from)}
   G.list.forEach(function(c){c.classList.remove('drop','dropb')});G.to=to;if(to!==G.from){var tc=G.list[to];if(tc)tc.classList.add(to>G.from?'dropb':'drop')}}
- function end(){if(!G)return;var g=G;G=null;g.card.classList.remove('drag');g.card.style.transform='';g.list.forEach(function(c){c.classList.remove('drop','dropb')});if(g.to!==g.from){var nid2=D.rot[D.ri%Math.max(1,D.rot.length)],arr=g.k==='plan'?plan(V.plan).ex:g.k==='rot'?D.rot:rpl(V.rp).ex,it=arr.splice(g.from,1)[0];arr.splice(g.to,0,it);if(g.k==='rot')D.ri=Math.max(0,D.rot.indexOf(nid2));save();toast('Order saved.')}render()}
+ function end(){if(!G)return;var g=G;G=null;g.card.classList.remove('drag');g.card.style.transform='';g.list.forEach(function(c){c.classList.remove('drop','dropb')});if(g.to!==g.from){var nid2=D.rot[D.ri%Math.max(1,D.rot.length)],arr=g.k==='plan'?plan(V.plan).ex:g.k==='rot'?D.rot:rpl(V.rp).ex,o0=g.k==='rot'?rotS():ordS(arr),it=arr.splice(g.from,1)[0];arr.splice(g.to,0,it);if(g.k==='plan')plogV('Plan','ord:'+V.plan,plan(V.plan).name+': exercise order',o0,ordS(arr));else if(g.k==='rot')plogV('Rotation','rot','Strength rotation order',o0,rotS());else plogV('Rehab','rord:'+V.rp,rpl(V.rp).name+': exercise order',o0,ordS(arr));if(g.k==='rot')D.ri=Math.max(0,D.rot.indexOf(nid2));save();toast('Order saved.')}render()}
  document.addEventListener('touchstart',function(e){var hd=e.target.closest&&e.target.closest('[data-dh]');if(!hd)return;if(start(hd,e.touches[0].clientY)){e.preventDefault()}},{passive:false});
  document.addEventListener('touchmove',function(e){if(!G)return;e.preventDefault();move(e.touches[0].clientY)},{passive:false});
  document.addEventListener('touchend',function(){if(G)end()});document.addEventListener('touchcancel',function(){if(G)end()});
@@ -1029,7 +1048,7 @@ document.addEventListener('click',function(ev){
  else if(a==='start'){V.sheet=null;startSession(b.dataset.id)}
  else if(a==='choose'){V.cht=b.dataset.v||'all';V.chq='';V.sheet='choose';render()}
  else if(a==='closesheet'){closeSheet()}
- else if(a==='skip'){if(!cf('skip'))return;var sk0=nextPlan();D.ri=(D.ri+1)%Math.max(1,D.rot.length);save();toast('Skipped '+(sk0?sk0.name:'')+'. Next up: '+(nextPlan()?nextPlan().name:'')+'.');render()}
+ else if(a==='skip'){if(!cf('skip'))return;var sk0=nextPlan();D.ri=(D.ri+1)%Math.max(1,D.rot.length);plog('Rotation','Skipped '+(sk0?sk0.name:'')+', next up '+(nextPlan()?nextPlan().name:''));save();toast('Skipped '+(sk0?sk0.name:'')+'. Next up: '+(nextPlan()?nextPlan().name:'')+'.');render()}
  else if(a==='rehab'){var x=D.rehab.indexOf(t);if(x>-1){D.rehab.splice(x,1);var ul=D.rehabLog[t];if(ul&&D.rrot.indexOf(ul)>-1&&rrNext(ul)===rhSel())D.rehabSel=ul;delete D.rehabLog[t]}else{D.rehab.push(t);if(rhSel()){D.rehabLog[t]=rhSel();rhAdv(rhSel())}}save();render()}
  else if(a==='open'){V.rp=null;V.ep=null;V.plan=null;V.bw=null;V.li=null;go('sub',b.dataset.k,b.dataset.b||'more')}
  else if(a==='back'){if(V.li!=null&&V.sub==='lib'){V.li=null;render()}else go(V.subBack==='more'?'more':V.subBack)}
@@ -1038,7 +1057,7 @@ document.addEventListener('click',function(ev){
  else if(a==='done'){var s2=dr.ex[i].sets[j];s2.d=s2.d?0:1;if(s2.d&&!dr.t0)dr.t0=Date.now();if(s2.d){dr.lastSet=Date.now();V.timerEnd=0}if(s2.d&&s2.t!=='w'&&!dr.ex[i].ss){V.timerEnd=Date.now()+(dr.ex[i].rest||defRest(dr.ex[i].n))*1000;V.rb=0}save();render()}
  else if(a==='addset'){var L=dr.ex[i].sets;L.push({w:L[L.length-1].w,r:L[L.length-1].r,d:0,t:'n'});planSync(i);save();render()}
  else if(a==='rmset'){dr.ex[i].sets.pop();planSync(i);save();render()}
- else if(a==='ss'){dr.ex[i].ss=dr.ex[i].ss?0:1;save();render()}
+ else if(a==='ss'){dr.ex[i].ss=dr.ex[i].ss?0:1;if(dr.ex[i+1])plog('Today only',((plan(dr.pid)||{}).name||dr.name)+': '+dr.ex[i].n+' and '+dr.ex[i+1].n+(dr.ex[i].ss?' done as a superset today':' no longer a superset today'));save();render()}
  else if(a==='swap'){V.sheetI=i;V.swp='today';V.psq='';V.pm='All';V.pe='All';V.sheet='swap';render()}
  else if(a==='mergestart'){V.mergeFrom=nm;V.psq='';V.pm='All';V.pe='All';V.sheet='merge';render()}
  else if(a==='domerge'){if(nm===V.mergeFrom)return;var tx=lg(nm);if(tx&&tx.custom){toast('Pick a library exercise, not your own.');return}V.mergeTo=nm;V.sheet='mergeok';render()}
@@ -1050,16 +1069,16 @@ document.addEventListener('click',function(ev){
  else if(a==='rr'){var sr=dr.ex[i].sets[j];sr.r=Math.max(0,sr.r+(+b.dataset.d));save();render()}
  else if(a==='addwarm'){var ew=dr.ex[i],fw=(ew.sets.filter(function(q){return q.t!=='w'})[0]||ew.sets[0]||{w:20,r:8});ew.sets.unshift({w:Math.max(0,Math.round(fw.w*.5/ew.st)*ew.st),r:8,d:0,t:'w'});V.exMenu=null;save();toast('Warm-up set added, about 50% of your working weight.');render()}
  else if(a==='restedit'){V.restEd=i<0?null:i;render()}
- else if(a==='restadj'){var re2=dr.ex[i];re2.rest=Math.min(600,Math.max(15,(re2.rest||defRest(re2.n))+(+b.dataset.d)));if(!re2.extra){var rp2=plan(dr.pid),rpe=rp2&&rp2.ex.filter(function(x){return x.n===(re2.orig||re2.n)})[0];if(rpe)rpe.rest=re2.rest}save();render()}
- else if(a==='prest'){var pe3=plan(V.plan).ex[i];pe3.rest=Math.min(600,Math.max(15,(pe3.rest||defRest(pe3.n))+(+b.dataset.d)));save();render()}
- else if(a==='librest'){var cur=null;D.plans.forEach(function(p){(p.ex||[]).forEach(function(e){if(e.n===nm&&cur==null)cur=e.rest||defRest(nm)})});var nv2=Math.min(600,Math.max(15,(cur||defRest(nm))+(+b.dataset.d)));D.plans.forEach(function(p){(p.ex||[]).forEach(function(e){if(e.n===nm)e.rest=nv2})});if(D.draft)D.draft.ex.forEach(function(e){if(e.n===nm)e.rest=nv2});save();render()}
+ else if(a==='restadj'){var re2=dr.ex[i],o7=re2.rest||defRest(re2.n);re2.rest=Math.min(600,Math.max(15,(re2.rest||defRest(re2.n))+(+b.dataset.d)));if(!re2.extra){var rp2=plan(dr.pid),rpe=rp2&&rp2.ex.filter(function(x){return x.n===(re2.orig||re2.n)})[0];if(rpe)rpe.rest=re2.rest}plogV(rpe&&!re2.extra?'Plan':'Today only','rest:'+(rpe&&!re2.extra?dr.pid:'today')+':'+(re2.orig||re2.n),((plan(dr.pid)||{}).name||dr.name)+': rest (s)'+(rpe&&!re2.extra?'':' today only')+' for '+re2.n,o7,re2.rest);save();render()}
+ else if(a==='prest'){var pe3=plan(V.plan).ex[i],o6=pe3.rest||defRest(pe3.n);pe3.rest=Math.min(600,Math.max(15,(pe3.rest||defRest(pe3.n))+(+b.dataset.d)));plogV('Plan','rest:'+V.plan+':'+pe3.n,plan(V.plan).name+': rest (s) for '+pe3.n,o6,pe3.rest);save();render()}
+ else if(a==='librest'){var cur=null;D.plans.forEach(function(p){(p.ex||[]).forEach(function(e){if(e.n===nm&&cur==null)cur=e.rest||defRest(nm)})});var nv2=Math.min(600,Math.max(15,(cur||defRest(nm))+(+b.dataset.d)));plogV('Plan','rest:*:'+nm,'All plans: rest (s) for '+nm,cur||defRest(nm),nv2);D.plans.forEach(function(p){(p.ex||[]).forEach(function(e){if(e.n===nm)e.rest=nv2})});if(D.draft)D.draft.ex.forEach(function(e){if(e.n===nm)e.rest=nv2});save();render()}
  else if(a==='swp'){V.swp=b.dataset.v;render()}
  else if(a==='adp'){V.adp=b.dataset.v;render()}
- else if(a==='doswap'){var e=dr.ex[V.sheetI],ls=lastSets(nm),bs=D.base[nm],cur=e.sets[0],oldN=e.n,perm=V.swp==='plan';e.n=nm;e.up=0;if(perm){var sp=plan(dr.pid),spe=sp&&sp.ex.filter(function(x){return x.n===(e.orig||oldN)})[0];if(spe)spe.n=nm;e.orig=null}else if(!e.orig&&!e.extra)e.orig=oldN;if(ls)e.sets=ls.map(function(q){return{w:q.w,r:q.r,d:0,t:'n'}});else if(bs)e.sets=e.sets.map(function(){return{w:bs[0],r:bs[1],d:0,t:'n'}});else e.sets=e.sets.map(function(){return{w:cur.w,r:cur.r,d:0,t:'n'}});V.sheet=null;save();toast((ls||bs?'Swapped. Using your last known sets. ':'Swapped. No history, so set the weight. ')+(perm?'Plan updated.':'Plan unchanged.'));render()}
+ else if(a==='doswap'){var e=dr.ex[V.sheetI],ls=lastSets(nm),bs=D.base[nm],cur=e.sets[0],oldN=e.n,perm=V.swp==='plan',spn=(plan(dr.pid)||{}).name||dr.name,sfrom=e.orig||oldN;e.n=nm;e.up=0;if(perm){var sp=plan(dr.pid),spe=sp&&sp.ex.filter(function(x){return x.n===(e.orig||oldN)})[0];if(spe)spe.n=nm;e.orig=null}else if(!e.orig&&!e.extra)e.orig=oldN;if(ls)e.sets=ls.map(function(q){return{w:q.w,r:q.r,d:0,t:'n'}});else if(bs)e.sets=e.sets.map(function(){return{w:bs[0],r:bs[1],d:0,t:'n'}});else e.sets=e.sets.map(function(){return{w:cur.w,r:cur.r,d:0,t:'n'}});if(perm&&spe)plog('Plan',spn+': replaced '+sfrom+' with '+nm+' in the plan (permanent)');else plog('Today only',spn+': swapped '+oldN+' for '+nm+' for today only (plan unchanged)');V.sheet=null;save();toast((ls||bs?'Swapped. Using your last known sets. ':'Swapped. No history, so set the weight. ')+(perm?'Plan updated.':'Plan unchanged.'));render()}
  else if(a==='wadd'){V.adp='today';V.psq='';V.pm='All';V.pe='All';V.sheet='wadd';render()}
  else if(a==='pfm'){V.pm=b.dataset.m;render()}
  else if(a==='pfe'){V.pe=b.dataset.m;render()}
- else if(a==='dopick'){if(V.sheet==='seadd'){var lo=lastOf(nm);sesById(V.se).ex.push({n:nm,sets:[{w:lo?lo.w:20,r:lo?lo.r:10,t:'n'}]})}else if(V.sheet==='wadd'){var ne=mkEx({n:nm,s:3,r:8,rx:12,rest:defRest(nm),st:2.5,w:20});if(V.adp==='plan'){var ap=plan(dr.pid);if(ap)ap.ex.push({n:nm,s:3,r:8,rx:12,rest:defRest(nm),st:2.5,w:20})}else ne.extra=1;dr.ex.push(ne);toast(V.adp==='plan'?'Added here and to the plan. Check the start weight.':'Added for today. Check the start weight.')}else{plan(V.plan).ex.push({n:nm,s:3,r:8,rx:12,rest:defRest(nm),st:2.5,w:20})}V.sheet=null;save();render()}
+ else if(a==='dopick'){if(V.sheet==='seadd'){var lo=lastOf(nm);sesById(V.se).ex.push({n:nm,sets:[{w:lo?lo.w:20,r:lo?lo.r:10,t:'n'}]})}else if(V.sheet==='wadd'){var ne=mkEx({n:nm,s:3,r:8,rx:12,rest:defRest(nm),st:2.5,w:20});if(V.adp==='plan'){var ap=plan(dr.pid);if(ap)ap.ex.push({n:nm,s:3,r:8,rx:12,rest:defRest(nm),st:2.5,w:20})}else ne.extra=1;dr.ex.push(ne);plog(V.adp==='plan'?'Plan':'Today only',((plan(dr.pid)||{}).name||dr.name)+': added '+nm+(V.adp==='plan'?' to the plan':' for today only'));toast(V.adp==='plan'?'Added here and to the plan. Check the start weight.':'Added for today. Check the start weight.')}else{plan(V.plan).ex.push({n:nm,s:3,r:8,rx:12,rest:defRest(nm),st:2.5,w:20});plog('Plan',plan(V.plan).name+': added '+nm)}V.sheet=null;save();render()}
  else if(a==='flag'){if(D.flags[nm])delete D.flags[nm];else D.flags[nm]=1;save();toast(D.flags[nm]?'Flagged. No automatic weight increases.':'Flag removed.');render()}
  else if(a==='finish'){var n=0,nt=0;dr.ex.forEach(function(e){e.sets.forEach(function(s){if(s.t==='w')return;nt++;if(s.d)n++})});if(!n){toast('Log at least one set first.');return}if(nt&&n/nt<.2){V.lowN=[n,nt];V.sheet='lowfin';render();return}dr.t1=Date.now();save();V.sheet='pain';render()}
  else if(a==='lowsave'){D.draft.t1=Date.now();save();V.sheet='pain';render()}
@@ -1088,7 +1107,7 @@ document.addEventListener('click',function(ev){
  else if(a==='lgx'){V.lgx=V.lgx||{};var gk=b.dataset.k;V.lgx[gk]=!V.lgx[gk];$('libList').innerHTML=libList()}
  else if(a==='le'){V.le=b.dataset.m;render()}
  else if(a==='addto'){V.sheetArg=nm;V.sheet='addto';render()}
- else if(a==='doaddto'){var pl=plan(b.dataset.id);pl.ex.push({n:V.sheetArg,s:3,r:8,rx:12,rest:defRest(V.sheetArg),st:2.5,w:20});V.sheet=null;save();toast('Added to '+pl.name+'.');render()}
+ else if(a==='doaddto'){var pl=plan(b.dataset.id);pl.ex.push({n:V.sheetArg,s:3,r:8,rx:12,rest:defRest(V.sheetArg),st:2.5,w:20});plog('Plan',pl.name+': added '+V.sheetArg);V.sheet=null;save();toast('Added to '+pl.name+'.');render()}
  else if(a==='newex'){V.sheet='newex';render()}
  else if(a==='donewex'){var n1=$('nxn').value.trim();if(!n1){toast('Give it a name.');return}if(lg(n1)){toast('That name exists.');return}D.customEx.push({n:n1,m:$('nxm').value,e:$('nxe').value});V.sheet=null;save();V.li=n1;render()}
  else if(a==='delex'){D.customEx=D.customEx.filter(function(x){return x.n!==nm});V.li=null;save();render()}
@@ -1109,28 +1128,28 @@ document.addEventListener('click',function(ev){
  else if(a==='rcat'){V.rcat=b.dataset.m;render()}
  else if(a==='rcatp'){V.rcatp=b.dataset.m;render()}
  else if(a==='raddto'){V.sheetArg=nm;V.sheet='raddto';render()}
- else if(a==='rdoaddto'){var rp0=rpl(b.dataset.id),rx0=RLIB.filter(function(x){return x[0]===V.sheetArg})[0];rp0.ex.push({n:rx0[0],d:rx0[3],s:rx0[2],w:rx0[2],k:1,r:0,g:5,p:10});V.sheet=null;save();toast('Added to '+rp0.name+'.');render()}
+ else if(a==='rdoaddto'){var rp0=rpl(b.dataset.id),rx0=RLIB.filter(function(x){return x[0]===V.sheetArg})[0];rp0.ex.push({n:rx0[0],d:rx0[3],s:rx0[2],w:rx0[2],k:1,r:0,g:5,p:10});plog('Rehab',rp0.name+': added '+rx0[0]);V.sheet=null;save();toast('Added to '+rp0.name+'.');render()}
  else if(a==='rpedit'){V.rp=b.dataset.id;V.rpx=null;V.rpm=null;render();$('screen').scrollTop=0}
  else if(a==='rpback'){V.rp=null;render()}
- else if(a==='rpnew'){var rid=uid();D.rehabPlans.push({id:rid,name:'New rehab plan',ex:[]});D.rrot.push(rid);V.rp=rid;save();render()}
- else if(a==='rpdel'){if(!cf('rd'+V.rp))return;var rd=V.rp;if(rhSel()===rd&&D.rrot.length>1)D.rehabSel=rrNext(rd);D.rehabPlans=D.rehabPlans.filter(function(p){return p.id!==rd});D.rrot=D.rrot.filter(function(r){return r!==rd});V.rp=null;save();render()}
- else if(a==='pldel'){var pid2=b.dataset.id;if(!cf('pd'+pid2))return;D.plans=D.plans.filter(function(p){return p.id!==pid2});D.rot=D.rot.filter(function(r){return r!==pid2});D.ri=0;if(D.draft&&D.draft.pid===pid2)D.draft.pid=null;save();toast('Plan deleted. Past workouts keep their history.');render()}
+ else if(a==='rpnew'){var rid=uid();D.rehabPlans.push({id:rid,name:'New rehab plan',ex:[]});plog('Rehab','Created a new rehab plan');D.rrot.push(rid);V.rp=rid;save();render()}
+ else if(a==='rpdel'){if(!cf('rd'+V.rp))return;var rd=V.rp;plog('Rehab','Deleted rehab plan '+rpName(rd));if(rhSel()===rd&&D.rrot.length>1)D.rehabSel=rrNext(rd);D.rehabPlans=D.rehabPlans.filter(function(p){return p.id!==rd});D.rrot=D.rrot.filter(function(r){return r!==rd});V.rp=null;save();render()}
+ else if(a==='pldel'){var pid2=b.dataset.id;if(!cf('pd'+pid2))return;plog('Plan','Deleted plan '+plan(pid2).name);D.plans=D.plans.filter(function(p){return p.id!==pid2});D.rot=D.rot.filter(function(r){return r!==pid2});D.ri=0;if(D.draft&&D.draft.pid===pid2)D.draft.pid=null;save();toast('Plan deleted. Past workouts keep their history.');render()}
  else if(a==='rpdel2'){var rid2=b.dataset.id;if(!cf('rd'+rid2))return;if(rhSel()===rid2&&D.rrot.length>1)D.rehabSel=rrNext(rid2);D.rehabPlans=D.rehabPlans.filter(function(p){return p.id!==rid2});D.rrot=D.rrot.filter(function(r){return r!==rid2});save();toast('Rehab plan deleted.');render()}
  else if(a==='epdel2'){var eid2=b.dataset.id;if(!cf('ed'+eid2))return;D.endPlans=D.endPlans.filter(function(p){return p.id!==eid2});save();toast('Preset deleted.');render()}
- else if(a==='pmove'){var pex=plan(V.plan).ex,mv2=i+(+b.dataset.d);if(mv2>=0&&mv2<pex.length){var t2=pex[i];pex[i]=pex[mv2];pex[mv2]=t2;V.pexm=mv2;save();render()}}
- else if(a==='rpdef'){D.rehabSel=V.rp;save();toast('Next rehab plan set.');render()}
- else if(a==='rpstep'){var rx3=rpl(V.rp).ex[i],fl=b.dataset.f,lim={k:[1,20,1],w:[5,3600,60],r:[0,600,0],g:[0,120,5],p:[0,600,10]}[fl],cur=rx3[fl]!=null?rx3[fl]:(fl==='w'?rx3.s:lim[2]);var dd3=+b.dataset.d;if(fl==='w'&&(cur>60||cur===60&&dd3>0))dd3*=3;rx3[fl]=Math.min(lim[1],Math.max(lim[0],cur+dd3));if(fl==='w')rx3.s=rx3.w;save();render()}
- else if(a==='rpmove'){var ex1=rpl(V.rp).ex,mv=i+(+b.dataset.d);if(mv>=0&&mv<ex1.length){var tm=ex1[i];ex1[i]=ex1[mv];ex1[mv]=tm;V.rpm=mv;if(V.rpx===i)V.rpx=mv;save();render()}}
- else if(a==='rpexdel'){if(!cf('rpexdel'+i))return;rpl(V.rp).ex.splice(i,1);V.rpm=null;V.rpx=null;save();render()}
+ else if(a==='pmove'){var pex=plan(V.plan).ex,mv2=i+(+b.dataset.d);if(mv2>=0&&mv2<pex.length){var po0=ordS(pex),t2=pex[i];pex[i]=pex[mv2];pex[mv2]=t2;plogV('Plan','ord:'+V.plan,plan(V.plan).name+': exercise order',po0,ordS(pex));V.pexm=mv2;save();render()}}
+ else if(a==='rpdef'){if(rhSel()!==V.rp)plog('Rehab','Next rehab set to '+rpName(V.rp)+' (was '+rpName(rhSel())+')');D.rehabSel=V.rp;save();toast('Next rehab plan set.');render()}
+ else if(a==='rpstep'){var rx3=rpl(V.rp).ex[i],fl=b.dataset.f,lim={k:[1,20,1],w:[5,3600,60],r:[0,600,0],g:[0,120,5],p:[0,600,10]}[fl],cur=rx3[fl]!=null?rx3[fl]:(fl==='w'?rx3.s:lim[2]);var dd3=+b.dataset.d,o8=cur;if(fl==='w'&&(cur>60||cur===60&&dd3>0))dd3*=3;rx3[fl]=Math.min(lim[1],Math.max(lim[0],cur+dd3));if(fl==='w')rx3.s=rx3.w;plogV('Rehab','rx:'+V.rp+':'+rx3.n+':'+fl,rpl(V.rp).name+': '+RHF[fl]+' for '+rx3.n,o8,rx3[fl]);save();render()}
+ else if(a==='rpmove'){var ex1=rpl(V.rp).ex,mv=i+(+b.dataset.d);if(mv>=0&&mv<ex1.length){var ro8=ordS(ex1),tm=ex1[i];ex1[i]=ex1[mv];ex1[mv]=tm;plogV('Rehab','rord:'+V.rp,rpl(V.rp).name+': exercise order',ro8,ordS(ex1));V.rpm=mv;if(V.rpx===i)V.rpx=mv;save();render()}}
+ else if(a==='rpexdel'){if(!cf('rpexdel'+i))return;plog('Rehab',rpl(V.rp).name+': removed '+rpl(V.rp).ex[i].n);rpl(V.rp).ex.splice(i,1);V.rpm=null;V.rpx=null;save();render()}
  else if(a==='rpm'){V.rpm=V.rpm===i?null:i;render()}
  else if(a==='rpx'){V.rpx=V.rpx===i?null:i;render()}
  else if(a==='rpadd'){V.rsq='';V.rcatp='All';V.sheet='rpick';render()}
- else if(a==='rdopick'){var rx1=RLIB.filter(function(x){return x[0]===nm})[0];rpl(V.rp).ex.push({n:rx1[0],d:rx1[3],s:rx1[2],w:rx1[2],k:1,r:0,g:5,p:10});V.sheet=null;save();toast('Added.');render()}
+ else if(a==='rdopick'){var rx1=RLIB.filter(function(x){return x[0]===nm})[0];rpl(V.rp).ex.push({n:rx1[0],d:rx1[3],s:rx1[2],w:rx1[2],k:1,r:0,g:5,p:10});plog('Rehab',rpl(V.rp).name+': added '+rx1[0]);V.sheet=null;save();toast('Added.');render()}
  else if(a==='rcustom'){rpl(V.rp).ex.push({n:V.rsq.trim(),d:'',s:60,w:60,k:1,r:0,g:5,p:10});V.sheet=null;save();toast('Added. Set the reps and seconds.');render()}
  else if(a==='epedit'){V.ep=b.dataset.id;render();$('screen').scrollTop=0}
  else if(a==='epback'){V.ep=null;render()}
- else if(a==='epnew'){var eid=uid();D.endPlans.push({id:eid,name:'New preset',act:'Cycling',min:30,spd:'',note:''});V.ep=eid;save();render()}
- else if(a==='epdel'){if(!cf('ed'+V.ep))return;var ed=V.ep;D.endPlans=D.endPlans.filter(function(p){return p.id!==ed});V.ep=null;save();render()}
+ else if(a==='epnew'){var eid=uid();plog('Cardio','Created a new cardio preset');D.endPlans.push({id:eid,name:'New preset',act:'Cycling',min:30,spd:'',note:''});V.ep=eid;save();render()}
+ else if(a==='epdel'){if(!cf('ed'+V.ep))return;var ed=V.ep;plog('Cardio','Deleted cardio preset '+epl(ed).name);D.endPlans=D.endPlans.filter(function(p){return p.id!==ed});V.ep=null;save();render()}
  else if(a==='epuse'){var ep=epl(b.dataset.id);V.cardio.act=ep.act;V.cardio.min=ep.min;V.cardio.spd=ep.spd||'';V.epn=ep.note||'';render()}
  else if(a==='rehabstart'){var from=V.view==='workout'?'workout':'home';V.sheet=null;if(rhStart())go('sub','rehab',from)}
  else if(a==='rhpick'){var fr2=V.view==='workout'?'workout':'home';V.sheet=null;if(rhStart(b.dataset.id))go('sub','rehab',fr2)}
@@ -1138,7 +1157,7 @@ document.addEventListener('click',function(ev){
  else if(a==='rhgo'){rhStart();render()}
  else if(a==='rhtoggle'){var hh=V.rh;if(!hh.started||!hh.run){rhGo()}else{hh.left=Math.max(1,Math.round((hh.end-Date.now())/1000));hh.run=0}render()}
  else if(a==='rhnext'){rhAdvance(1)}
- else if(a==='rpcstep'){var pc=rpl(V.rp),fc=b.dataset.f,lc={c:[1,10],cr:[0,900]}[fc],vc=(fc==='c'?cyN(pc):cyR(pc))+(+b.dataset.d);pc[fc]=Math.min(lc[1],Math.max(lc[0],vc));save();render()}
+ else if(a==='rpcstep'){var pc=rpl(V.rp),fc=b.dataset.f,lc={c:[1,10],cr:[0,900]}[fc],o11=fc==='c'?cyN(pc):cyR(pc),vc=o11+(+b.dataset.d);pc[fc]=Math.min(lc[1],Math.max(lc[0],vc));plogV('Rehab','cy:'+V.rp+':'+fc,pc.name+': '+(fc==='c'?'cycles':'rest between cycles (s)'),o11,pc[fc]);save();render()}
  else if(a==='rhprev'){var h2=V.rh;h2.pi=Math.max(0,h2.pi-1);while(h2.pi>0&&h2.ph[h2.pi].t!=='work'&&h2.ph[h2.pi].t!=='ready')h2.pi--;h2.left=h2.ph[h2.pi].d;h2.lt=null;if(h2.run){h2.end=Date.now()+h2.left*1000;phCue(h2.ph[h2.pi])}render()}
  else if(a==='rhquit'){V.rh=null;render()}
  else if(a==='prerehab'){go('sub','rehab','workout')}
@@ -1180,11 +1199,11 @@ document.addEventListener('click',function(ev){
  else if(a==='goalc'){goalSet(function(){D.goals.c=Math.min(14,Math.max(0,D.goals.c+(+b.dataset.d)))});save();render()}
  else if(a==='editplan'){V.plan=b.dataset.id;render()}
  else if(a==='planback'){V.plan=null;render()}
- else if(a==='rotmove'){var nid0=D.rot[D.ri%D.rot.length],ix=D.rot.indexOf(b.dataset.id),nx=ix+(+b.dataset.d);if(nx>=0&&nx<D.rot.length){var tmp=D.rot[ix];D.rot[ix]=D.rot[nx];D.rot[nx]=tmp;D.ri=Math.max(0,D.rot.indexOf(nid0));save();render()}}
- else if(a==='rotnext'){D.ri=D.rot.indexOf(b.dataset.id);save();toast('Next up: '+plan(b.dataset.id).name+'.');render()}
- else if(a==='rotadd'){D.rot.push(b.dataset.id);save();render()}
- else if(a==='rotrm'){var nid1=D.rot[D.ri%D.rot.length];D.rot=D.rot.filter(function(r){return r!==b.dataset.id});D.ri=Math.max(0,D.rot.indexOf(nid1));save();toast('Moved to My plans.');render()}
- else if(a==='newplan'){var id=uid();D.plans.push({id:id,name:'New plan',type:'s',ex:[]});V.plan=id;save();render()}
+ else if(a==='rotmove'){var nid0=D.rot[D.ri%D.rot.length],ix=D.rot.indexOf(b.dataset.id),nx=ix+(+b.dataset.d);if(nx>=0&&nx<D.rot.length){var ro9=rotS(),tmp=D.rot[ix];D.rot[ix]=D.rot[nx];D.rot[nx]=tmp;D.ri=Math.max(0,D.rot.indexOf(nid0));plogV('Rotation','rot','Strength rotation order',ro9,rotS());save();render()}}
+ else if(a==='rotnext'){var rn0=nextPlan();D.ri=D.rot.indexOf(b.dataset.id);if(rn0&&rn0.id!==b.dataset.id)plog('Rotation','Next up set to '+plan(b.dataset.id).name+' (was '+rn0.name+')');save();toast('Next up: '+plan(b.dataset.id).name+'.');render()}
+ else if(a==='rotadd'){D.rot.push(b.dataset.id);plog('Rotation','Added '+plan(b.dataset.id).name+' to the rotation');save();render()}
+ else if(a==='rotrm'){var nid1=D.rot[D.ri%D.rot.length];plog('Rotation','Took '+plan(b.dataset.id).name+' out of the rotation');D.rot=D.rot.filter(function(r){return r!==b.dataset.id});D.ri=Math.max(0,D.rot.indexOf(nid1));save();toast('Moved to My plans.');render()}
+ else if(a==='newplan'){var id=uid();D.plans.push({id:id,name:'New plan',type:'s',ex:[]});plog('Plan','Created a new strength plan');V.plan=id;save();render()}
  else if(a==='pickex'){V.psq='';V.pm='All';V.pe='All';V.sheet='pickex';render()}
  else if(a==='preup'){if(!cf('preup'))return;var pu2=null;try{pu2=JSON.parse(localStorage.getItem(K+'.preupdate'))}catch(e){}if(pu2){try{localStorage.setItem(K+'.preimport',JSON.stringify(D));D=migrate(JSON.parse(pu2.j));save();toast('Snapshot restored.');go('home')}catch(e){toast('Could not restore.')}}}
  else if(a==='diagcopy'){var dg=$('diag');dg.select();try{document.execCommand('copy');toast('Copied.')}catch(e){toast('Select the text and copy it.')}}
@@ -1202,6 +1221,8 @@ document.addEventListener('click',function(ev){
  else if(a==='aiw'){V.aiW=+b.dataset.v;render()}
  else if(a==='aicopy'){var at=aiText();copyText(at).then(function(){toast('Copied. Paste it into a chat with Claude.')},function(){var ta=$('aitx');if(ta){ta.removeAttribute('readonly');ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length)}toast('Select all and copy from the preview.')})}
  else if(a==='tpdl'){try{var tb=new Blob([trainerText()],{type:'text/markdown'}),tu=URL.createObjectURL(tb),ta2=document.createElement('a');ta2.href=tu;ta2.download='training-profile-'+TODAY()+'.md';document.body.appendChild(ta2);ta2.click();setTimeout(function(){document.body.removeChild(ta2);URL.revokeObjectURL(tu)},500);toast('Saved. Upload the file to your Claude project.')}catch(er){toast('Download failed. Use Copy full profile.')}}
+ else if(a==='cldl'){try{var cb=new Blob([planLogText()],{type:'text/markdown'}),cu=URL.createObjectURL(cb),ca=document.createElement('a');ca.href=cu;ca.download='plan-changes-'+TODAY()+'.md';document.body.appendChild(ca);ca.click();setTimeout(function(){document.body.removeChild(ca);URL.revokeObjectURL(cu)},500);toast('Saved. Send it to your trainer or add it to your Claude project.')}catch(er){toast('Download failed. Use Copy change log.')}}
+ else if(a==='clcopy'){copyText(planLogText()).then(function(){toast('Copied change log.')},function(){toast('Copy failed. Use Download change log.')})}
  else if(a==='tpcopy'){copyText(trainerText()).then(function(){toast('Copied. Paste it into your Claude project.')},function(){toast('Copy failed. Use Download profile file.')})}
  else if(a==='aishare'){navigator.share({text:aiText()}).catch(function(){})}
  else if(a==='calsup'){V.calSup=1;render()}
@@ -1225,15 +1246,15 @@ document.addEventListener('click',function(ev){
  else if(a==='seadd'){V.psq='';V.pm='All';V.pe='All';V.sheet='seadd';render()}
  else if(a==='sedel'){if(V.delId===V.se){D.sessions=D.sessions.filter(function(x){return x.id!==V.se});V.delId=null;save();toast('Session deleted.');go('calendar')}else{V.delId=V.se;render()}}
  else if(a==='sedone'){go(V.subBack==='workout'?'workout':'calendar')}
- else if(a==='exdel'){if(!cf('exdel'+i))return;plan(V.plan).ex.splice(i,1);V.pexm=null;save();render()}
+ else if(a==='exdel'){if(!cf('exdel'+i))return;var dpl=plan(V.plan);plog('Plan',dpl.name+': removed '+dpl.ex[i].n);dpl.ex.splice(i,1);V.pexm=null;save();render()}
  else if(a==='pexm'){V.pexm=V.pexm===i?null:i;render()}
  else if(a==='rrm'){V.rrm=V.rrm===b.dataset.id?null:b.dataset.id;render()}
- else if(a==='rrnext'){D.rehabSel=b.dataset.id;save();toast('Next rehab: '+rpName(b.dataset.id)+'.');render()}
- else if(a==='rrmove'){var ri0=D.rrot.indexOf(b.dataset.id),ri1=ri0+(+b.dataset.d);if(ri0>-1&&ri1>=0&&ri1<D.rrot.length){D.rrot[ri0]=D.rrot[ri1];D.rrot[ri1]=b.dataset.id;save();render()}}
- else if(a==='rradd'){if(D.rrot.indexOf(b.dataset.id)<0)D.rrot.push(b.dataset.id);if(D.rrot.length===1)D.rehabSel=b.dataset.id;save();render()}
- else if(a==='rrout'){var ro0=b.dataset.id;if(rhSel()===ro0&&D.rrot.length>1)D.rehabSel=rrNext(ro0);D.rrot=D.rrot.filter(function(r){return r!==ro0});V.rrm=null;save();toast('Moved to other rehab plans.');render()}
+ else if(a==='rrnext'){if(rhSel()!==b.dataset.id)plog('Rehab','Next rehab set to '+rpName(b.dataset.id)+' (was '+rpName(rhSel())+')');D.rehabSel=b.dataset.id;save();toast('Next rehab: '+rpName(b.dataset.id)+'.');render()}
+ else if(a==='rrmove'){var ri0=D.rrot.indexOf(b.dataset.id),ri1=ri0+(+b.dataset.d);if(ri0>-1&&ri1>=0&&ri1<D.rrot.length){var rr9=rrotS();D.rrot[ri0]=D.rrot[ri1];D.rrot[ri1]=b.dataset.id;plogV('Rehab','rrot','Rehab rotation order',rr9,rrotS());save();render()}}
+ else if(a==='rradd'){if(D.rrot.indexOf(b.dataset.id)<0){D.rrot.push(b.dataset.id);plog('Rehab','Added '+rpName(b.dataset.id)+' to the rehab rotation')}if(D.rrot.length===1)D.rehabSel=b.dataset.id;save();render()}
+ else if(a==='rrout'){var ro0=b.dataset.id;plog('Rehab','Took '+rpName(ro0)+' out of the rehab rotation');if(rhSel()===ro0&&D.rrot.length>1)D.rehabSel=rrNext(ro0);D.rrot=D.rrot.filter(function(r){return r!==ro0});V.rrm=null;save();toast('Moved to other rehab plans.');render()}
  else if(a==='rotm'){V.rotm=V.rotm===b.dataset.id?null:b.dataset.id;render()}
- else if(a==='plandel'){if(!cf('pd'+V.plan))return;var pid=V.plan;D.plans=D.plans.filter(function(p){return p.id!==pid});D.rot=D.rot.filter(function(r){return r!==pid});D.ri=0;V.plan=null;save();render()}
+ else if(a==='plandel'){if(!cf('pd'+V.plan))return;var pid=V.plan;plog('Plan','Deleted plan '+plan(pid).name);D.plans=D.plans.filter(function(p){return p.id!==pid});D.rot=D.rot.filter(function(r){return r!==pid});D.ri=0;V.plan=null;save();render()}
 });
 if(D.sessions.length)snap();
 try{autoCheck()}catch(e){}
