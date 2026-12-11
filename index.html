@@ -210,7 +210,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.19',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.20',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -292,7 +292,7 @@ function cycleWeek(){return D.cycle&&D.cycle.start?Math.floor(diff(D.cycle.start
 
 function bestOf(name,before){var bw=0,be=0,seen=0;D.sessions.forEach(function(s){if(s.t!=='s'||(before&&s.id===before))return;s.ex.forEach(function(e){if(e.n!==name)return;e.sets.forEach(function(x){if(x.t==='w')return;seen=1;bw=Math.max(bw,x.w);be=Math.max(be,e1(x.w,x.r))})})});return{w:bw,e:be,seen:seen}}
 function lastOf(name){for(var i=D.sessions.length-1;i>=0;i--){var s=D.sessions[i];if(s.t!=='s')continue;for(var j=0;j<s.ex.length;j++)if(s.ex[j].n===name){var a=s.ex[j].sets.filter(function(x){return x.t!=='w'});if(a.length)return a[a.length-1]}}return null}
-function lastSets(name){for(var i=D.sessions.length-1;i>=0;i--){var x=D.sessions[i];if(x.t!=='s')continue;for(var j=0;j<x.ex.length;j++)if(x.ex[j].n===name){var a=x.ex[j].sets.filter(function(q){return q.t!=='w'});if(a.length)return a}}return null}
+function lastSets(name,from){for(var i=D.sessions.length-1;i>=0;i--){var x=D.sessions[i];if(x.t!=='s'||(from&&x.date<from))continue;for(var j=0;j<x.ex.length;j++)if(x.ex[j].n===name){var a=x.ex[j].sets.filter(function(q){return q.t!=='w'});if(a.length)return a}}return null}
 function suppRows(day,compact){var a=D.supp[day]||[],h='';[['am','Morning'],['pm','Evening']].forEach(function(g){var it=suppSort(D.suppList.map(function(x,i){return[x,i]}).filter(function(p){return (p[0][2]||'am')===g[0]}));if(!it.length)return;
  h+='<div class="mut xs" style="margin:10px 0 2px;text-transform:uppercase;letter-spacing:.06em">'+g[1]+'</div><div class="list">'+it.map(function(p){var x=p[0],i=p[1],on=a[i];return '<div style="min-height:'+(compact?50:60)+'px"><button style="flex:1;display:flex;align-items:center;gap:12px;min-height:'+(compact?50:60)+'px" data-a="'+(!compact&&V.suppEdit?'suppform':'supp')+'" data-i="'+i+'"><div style="flex:1"><div style="font-size:15px;font-weight:600">'+esc(x[0])+(x[3]?' <span class="tag" style="background:rgba(163,230,53,.16);color:#A3E635">Required</span>':'')+'</div><div class="mut xs">'+esc(x[1])+'</div></div><span class="check" style="'+(on?'background:#A3E635;border-color:#A3E635':'')+'">'+(on?ic(CHK,18):'')+'</span></button>'+'</div>'}).join('')+'</div>'});return h}
 function mornDue(){for(var i=D.sessions.length-1;i>=0;i--){var x=D.sessions[i],dd=diff(x.date,TODAY());if(dd<1||x.added)continue;if(dd>2)return null;if(!x.morn)return x;return null}return null}
@@ -337,17 +337,25 @@ function mergeEx(f,t){function rn(e){if(e.n===f)e.n=t;if(e.orig===f)e.orig=t}
 function recentEx(){var o=[];for(var i=D.sessions.length-1;i>=0&&o.length<8;i--){var x=D.sessions[i];if(x.t!=='s')continue;x.ex.forEach(function(e){if(o.length<8&&o.indexOf(e.n)<0)o.push(e.n)})}return o}
 function lastStr(){for(var i=D.sessions.length-1;i>=0;i--)if(D.sessions[i].t==='s')return D.sessions[i];return null}
 function lightDay(){var l=lastStr();return !!(l&&l.morn==='worse')}
+/* Prefill: each set starts from what you actually logged for that set last time (set 1 from set 1, extra sets copy the last one).
+   During a restart ramp only workouts since the ramp started count, and the ramp % of your reference weight is a floor. */
+function rampFrom(){return D.cycle&&D.cycle.start?D.cycle.start:D.rampStart}
 function prefill(e){
- var w=e.w,r=e.r,up=0,rx=e.rx||e.r,ls=lastSets(e.n),light=lightDay(),why='Starting weight, adjust as needed';
- if(R()&&D.base[e.n]){w=Math.round(D.base[e.n][0]*rampPct()/e.st)*e.st;why='Restart week '+R()+': '+Math.round(rampPct()*100)+'% of '+D.base[e.n][0]+' kg'}
- else if(ls){var l=ls[ls.length-1];w=l.w;r=Math.min(rx,Math.max(e.r,l.r));why=R()?'Restart week '+R()+': same as last time, no increase until the restart ends':'Same as last time';
-  if(!R()&&!light&&!D.flags[e.n]&&ls.every(function(x){return x.r>=rx})){w=l.w+e.st;r=e.r;up=1;why='+'+e.st+' kg: every set reached '+rx+' reps last time'}
+ var n=Math.max(2,Math.round(e.s*rampVol())),rr=R(),w=e.w,r=e.r,up=0,rx=e.rx||e.r,light=lightDay(),why='Starting weight, adjust as needed',sets=null;
+ var ls=rr?(rampFrom()?lastSets(e.n,rampFrom()):null):lastSets(e.n);
+ if(ls){sets=[];for(var i=0;i<n;i++){var q=ls[Math.min(i,ls.length-1)];sets.push({w:q.w,r:q.r})}why='Same as last time';
+  if(rr){var bw=D.base[e.n]?Math.round(D.base[e.n][0]*rampPct()/e.st)*e.st:0,rs=0;sets.forEach(function(q){if(bw>q.w){q.w=bw;rs=1}});
+   why=rs?'Restart week '+rr+': '+Math.round(rampPct()*100)+'% of '+D.base[e.n][0]+' kg':'Restart week '+rr+': same as last time, no increase until the restart ends'}
+  else if(!light&&!D.flags[e.n]&&ls.every(function(x){return x.r>=rx})){sets.forEach(function(q){q.w=q.w+e.st;q.r=e.r});up=1;why='+'+e.st+' kg: every set reached '+rx+' reps last time'}
   else if(D.flags[e.n])why='Same as last time, no increase while flagged'}
- else if(D.base[e.n]){w=D.base[e.n][0];why='Your reference weight';if(R()){w=Math.round(w*rampPct()/e.st)*e.st;why='Restart week '+R()+': '+Math.round(rampPct()*100)+'% of '+D.base[e.n][0]+' kg'}}
- else if(R()){w=Math.round(w*rampPct()/e.st)*e.st;why='Restart week '+R()+': start light and adjust'}
- if(light){w=Math.round(w*.9/e.st)*e.st;why+=', then 10% lighter after a worse morning'}
- return{w:Math.max(0,+(+w).toFixed(2)),r:r,up:up,light:light,why:why}}
-function mkEx(e){var f=prefill(e),n=Math.max(2,Math.round(e.s*rampVol())),a=[];for(var i=0;i<n;i++)a.push({w:f.w,r:f.r,d:0,t:'n'});return{n:e.n,st:e.st,up:f.up,light:f.light,why:f.why,ss:0,rmin:e.r,rx:e.rx||e.r,rest:e.rest||defRest(e.n),sets:a}}
+ else if(rr&&D.base[e.n]){w=Math.round(D.base[e.n][0]*rampPct()/e.st)*e.st;why='Restart week '+rr+': '+Math.round(rampPct()*100)+'% of '+D.base[e.n][0]+' kg'}
+ else if(D.base[e.n]){w=D.base[e.n][0];why='Your reference weight'}
+ else if(rr){var lo=lastSets(e.n);if(lo){w=lo[lo.length-1].w;why='Restart week '+rr+': same as your last logged weight'}else{w=Math.round(w*rampPct()/e.st)*e.st;why='Restart week '+rr+': start light and adjust'}}
+ if(!sets){sets=[];for(var k=0;k<n;k++)sets.push({w:w,r:r})}
+ if(light){sets.forEach(function(q){q.w=Math.round(q.w*.9/e.st)*e.st});why+=', then 10% lighter after a worse morning'}
+ sets.forEach(function(q){q.w=Math.max(0,+(+q.w).toFixed(2))});
+ return{w:sets[0].w,r:sets[0].r,sets:sets,up:up,light:light,why:why}}
+function mkEx(e){var f=prefill(e),a=f.sets.map(function(q){return{w:q.w,r:q.r,d:0,t:'n'}});return{n:e.n,st:e.st,up:f.up,light:f.light,why:f.why,ss:0,rmin:e.r,rx:e.rx||e.r,rest:e.rest||defRest(e.n),sets:a}}
 function blk(){var t=TODAY(),b=D.block;if(!b||b.date!==t||b.closed||Date.now()-(b.end||b.start)>3*3600000){closeBlock();D.block={id:uid(),date:t,start:Date.now(),end:null,closed:0,r:0,c:0,s:0,nw:1}}else D.block.nw=0;return D.block}
 function closeBlock(){var b=D.block;if(b&&!b.closed){if(b.end)D.blocks.push({id:b.id,date:b.date,tot:blkTot(b),r:b.r,c:b.c,s:b.s});b.closed=1}}
 function blkTot(b){return Math.max(1,Math.round(((b.end||Date.now())-b.start)/60000),(b.s||0)+(b.r||0)+(b.c||0))}
@@ -829,7 +837,7 @@ function sub(){
  }else if(k==='supp'){
   h+='<div class="h1">Supplements</div><div class="mut sm">Tick them off on Home. Here you set up the list. Tap one to change name, amount, time, or whether it is required for the day to count.</div><div class="card list" style="padding:4px 16px">'+(D.suppList.length?['am','pm'].map(function(g){return suppSort(D.suppList.map(function(x,i){return[x,i]}).filter(function(p){return (p[0][2]||'am')===g}))}).reduce(function(a,b){return a.concat(b)},[]).map(function(p){var x=p[0],i=p[1];return '<button data-a="suppform" data-i="'+i+'" style="min-height:58px"><div style="flex:1"><div style="font-size:15px;font-weight:600">'+esc(x[0])+(x[3]?' <span class="tag" style="background:rgba(163,230,53,.16);color:#A3E635">Required</span>':'')+'</div><div class="mut xs">'+esc(x[1])+' · '+((x[2]||'am')==='am'?'Morning':'Evening')+'</div></div><span class="dim" style="font-size:18px">&rsaquo;</span></button>'}).join(''):'<div class="mut sm" style="padding:14px 0">No supplements yet.</div>')+'</div><button class="btn ghost s" data-a="suppform" data-i="-1">Add supplement</button><div class="dim xs lh">Doses are examples. Set your own. Check upper limits for zinc and magnesium with a doctor or pharmacist. Push reminders are not possible in this web app, so check the list when you open it.</div>';
  }else if(k==='ramp'){
-  h+='<div class="h1">Restart ramp</div><div class="card lh">After a break: week 1 loads near 70%, week 2 near 75%, week 3 full loads. You always do your planned sets (3 by default). The loads come from your reference weights. The ramp starts with your first workout, moves on each week by itself and switches off after week 3.'+(R()?' Now: week '+R()+(D.rampStart?', started '+D.rampStart:', starts with your next workout')+'.':'')+(cycleWeek()?' A cycle is running, so the ramp follows it. Stop the cycle to set it by hand.':'')+'</div>';
+  h+='<div class="h1">Restart ramp</div><div class="card lh">After a break: week 1 loads near 70%, week 2 near 75%, week 3 full loads. You always do your planned sets (3 by default). The loads come from your reference weights, or from what you logged since the restart began if that is more. The ramp starts with your first workout, moves on each week by itself and switches off after week 3.'+(R()?' Now: week '+R()+(D.rampStart?', started '+D.rampStart:', starts with your next workout')+'.':'')+(cycleWeek()?' A cycle is running, so the ramp follows it. Stop the cycle to set it by hand.':'')+'</div>';
   if(!cycleWeek())h+='<div class="card list" style="padding:4px 16px">'+[[0,'Off. Use last logged loads'],[1,'Week 1: 70%'],[2,'Week 2: 75%'],[3,'Week 3: 100%']].map(function(x){return '<button data-a="setramp" data-v="'+x[0]+'"><div style="flex:1;font-size:16px">'+x[1]+'</div><span class="check'+((D.ramp||0)===x[0]?' on':'')+'">'+((D.ramp||0)===x[0]?ic(CHK,18):'')+'</span></button>'}).join('')+'</div>';
  }else if(k==='goal'){h+='<div class="h1">Weekly goals</div>'+[['goal','Strength workouts',D.goal,'#3D9BFF'],['goalr','Rehab days',D.goals.r,'#34D399'],['goalc','Cardio sessions',D.goals.c,'#F472B6']].map(function(x){return '<div class="card row sp"><div style="font-weight:600;color:'+x[3]+'">'+x[1]+'</div><div class="row"><button class="step" data-a="'+x[0]+'" data-d="-1" aria-label="Less">&minus;</button><div class="big" style="font-size:40px;width:44px;text-align:center">'+x[2]+'</div><button class="step" data-a="'+x[0]+'" data-d="1" aria-label="More">+</button></div></div>'}).join('')+'<div class="mut sm lh">Per week. Goals met compares each part with its own goal, counted from your first log. Set cardio to 0 to leave it out.</div>';
 
