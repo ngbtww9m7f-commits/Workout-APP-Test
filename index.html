@@ -210,7 +210,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.20',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.21',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -336,26 +336,24 @@ function mergeEx(f,t){function rn(e){if(e.n===f)e.n=t;if(e.orig===f)e.orig=t}
  D.issues.forEach(function(x){if(x.ex===f)x.ex=t});D.customEx=D.customEx.filter(function(x){return x.n!==f});LC=null}
 function recentEx(){var o=[];for(var i=D.sessions.length-1;i>=0&&o.length<8;i--){var x=D.sessions[i];if(x.t!=='s')continue;x.ex.forEach(function(e){if(o.length<8&&o.indexOf(e.n)<0)o.push(e.n)})}return o}
 function lastStr(){for(var i=D.sessions.length-1;i>=0;i--)if(D.sessions[i].t==='s')return D.sessions[i];return null}
-function lightDay(){var l=lastStr();return !!(l&&l.morn==='worse')}
 /* Prefill: each set starts from what you actually logged for that set last time (set 1 from set 1, extra sets copy the last one).
    During a restart ramp only workouts since the ramp started count, and the ramp % of your reference weight is a floor. */
 function rampFrom(){return D.cycle&&D.cycle.start?D.cycle.start:D.rampStart}
 function prefill(e){
- var n=Math.max(2,Math.round(e.s*rampVol())),rr=R(),w=e.w,r=e.r,up=0,rx=e.rx||e.r,light=lightDay(),why='Starting weight, adjust as needed',sets=null;
+ var n=Math.max(2,Math.round(e.s*rampVol())),rr=R(),w=e.w,r=e.r,up=0,rx=e.rx||e.r,why='Starting weight, adjust as needed',sets=null;
  var ls=rr?(rampFrom()?lastSets(e.n,rampFrom()):null):lastSets(e.n);
  if(ls){sets=[];for(var i=0;i<n;i++){var q=ls[Math.min(i,ls.length-1)];sets.push({w:q.w,r:q.r})}why='Same as last time';
   if(rr){var bw=D.base[e.n]?Math.round(D.base[e.n][0]*rampPct()/e.st)*e.st:0,rs=0;sets.forEach(function(q){if(bw>q.w){q.w=bw;rs=1}});
    why=rs?'Restart week '+rr+': '+Math.round(rampPct()*100)+'% of '+D.base[e.n][0]+' kg':'Restart week '+rr+': same as last time, no increase until the restart ends'}
-  else if(!light&&!D.flags[e.n]&&ls.every(function(x){return x.r>=rx})){sets.forEach(function(q){q.w=q.w+e.st;q.r=e.r});up=1;why='+'+e.st+' kg: every set reached '+rx+' reps last time'}
+  else if(!D.flags[e.n]&&ls.every(function(x){return x.r>=rx})){sets.forEach(function(q){q.w=q.w+e.st;q.r=e.r});up=1;why='+'+e.st+' kg: every set reached '+rx+' reps last time'}
   else if(D.flags[e.n])why='Same as last time, no increase while flagged'}
  else if(rr&&D.base[e.n]){w=Math.round(D.base[e.n][0]*rampPct()/e.st)*e.st;why='Restart week '+rr+': '+Math.round(rampPct()*100)+'% of '+D.base[e.n][0]+' kg'}
  else if(D.base[e.n]){w=D.base[e.n][0];why='Your reference weight'}
  else if(rr){var lo=lastSets(e.n);if(lo){w=lo[lo.length-1].w;why='Restart week '+rr+': same as your last logged weight'}else{w=Math.round(w*rampPct()/e.st)*e.st;why='Restart week '+rr+': start light and adjust'}}
  if(!sets){sets=[];for(var k=0;k<n;k++)sets.push({w:w,r:r})}
- if(light){sets.forEach(function(q){q.w=Math.round(q.w*.9/e.st)*e.st});why+=', then 10% lighter after a worse morning'}
  sets.forEach(function(q){q.w=Math.max(0,+(+q.w).toFixed(2))});
- return{w:sets[0].w,r:sets[0].r,sets:sets,up:up,light:light,why:why}}
-function mkEx(e){var f=prefill(e),a=f.sets.map(function(q){return{w:q.w,r:q.r,d:0,t:'n'}});return{n:e.n,st:e.st,up:f.up,light:f.light,why:f.why,ss:0,rmin:e.r,rx:e.rx||e.r,rest:e.rest||defRest(e.n),sets:a}}
+ return{w:sets[0].w,r:sets[0].r,sets:sets,up:up,why:why}}
+function mkEx(e){var f=prefill(e),a=f.sets.map(function(q){return{w:q.w,r:q.r,d:0,t:'n'}});return{n:e.n,st:e.st,up:f.up,why:f.why,ss:0,rmin:e.r,rx:e.rx||e.r,rest:e.rest||defRest(e.n),sets:a}}
 function blk(){var t=TODAY(),b=D.block;if(!b||b.date!==t||b.closed||Date.now()-(b.end||b.start)>3*3600000){closeBlock();D.block={id:uid(),date:t,start:Date.now(),end:null,closed:0,r:0,c:0,s:0,nw:1}}else D.block.nw=0;return D.block}
 function closeBlock(){var b=D.block;if(b&&!b.closed){if(b.end)D.blocks.push({id:b.id,date:b.date,tot:blkTot(b),r:b.r,c:b.c,s:b.s});b.closed=1}}
 function blkTot(b){return Math.max(1,Math.round(((b.end||Date.now())-b.start)/60000),(b.s||0)+(b.r||0)+(b.c||0))}
@@ -476,7 +474,7 @@ function home(){
  else if(D.draft)h+='<div class="card" style="border-color:#3D9BFF"><div class="row sp"><div><div style="font-weight:600">Workout in progress</div><div class="mut sm">'+esc(D.draft.name)+'</div></div><button class="chip on" data-a="tab" data-k="workout">Continue</button></div></div>';
  else if(np){
   var ex=np.type==='c'?'Bike, rower or walk. Easy pace.':np.ex.slice(0,3).map(function(e){return e.n}).join(', ')+(np.ex.length>3?' and '+(np.ex.length-3)+' more.':'.');
-  var note=(R()?' Restart week '+R()+', loads near '+Math.round(rampPct()*100)+'%.':'')+(lightDay()&&np.type!=='c'?' Back was worse after last time, so loads start about 10% lighter.':'')+(dn&&np.type==='c'?' Strength is done today, keep it easy.':'');
+  var note=(R()?' Restart week '+R()+', loads near '+Math.round(rampPct()*100)+'%.':'')+(dn&&np.type==='c'?' Strength is done today, keep it easy.':'');
   h+='<div class="card" style="padding:18px;display:flex;flex-direction:column;gap:12px"><div><div class="mut sm">'+(dn?'Done today. Next in rotation':'Next up')+'</div><div class="big" style="font-size:52px;line-height:.95;margin:6px 0">'+esc(np.name)+'</div><div class="mut" style="font-size:14px;line-height:1.45">'+esc(ex)+esc(note)+'</div></div>';
   h+='<div style="display:flex;gap:6px">'+D.rot.map(function(id,i){var p=plan(id),on=i===D.ri%D.rot.length;return '<div style="flex:1"><div style="height:5px;border-radius:3px;background:'+(on?'#3D9BFF':'#2A3038')+'"></div><div style="font-size:11px;margin-top:5px;color:'+(on?'#9CCBFF':'#7C889A')+'">'+esc(p?p.name:'?')+'</div></div>'}).join('')+'</div>';
   h+='<button class="btn" data-a="start" data-id="'+np.id+'">'+(np.type==='c'?'Log cardio':'Start '+esc(np.name))+'</button><div class="row" style="gap:8px"><button class="btn ghost s" style="flex:2;border-color:rgba(61,155,255,.5);color:#9CCBFF" data-a="choose">Choose another session</button><button class="btn ghost s" style="flex:1;'+(V.cfk==='skip'?'background:#F4B545;color:#000;border-color:#F4B545':'color:#9AA6B6')+'" data-a="skip">'+cfl('skip','Skip','Sure?')+'</button></div></div>';
@@ -508,7 +506,6 @@ function workout(){
  V.exOpen=V.exOpen||{};
  var h='<div class="wbar card"><div class="row sp" style="margin-bottom:8px"><div style="font-size:19px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0">'+esc(dr.name)+'</div>'+(R()?'<span class="tag" style="background:rgba(244,181,69,.16);color:#F4B545;flex:none">Restart week '+R()+'</span>':'')+'</div><div class="row sp"><div><div class="mut xs">Sets</div><div class="big" style="font-size:30px;margin-top:4px">'+d+' / '+t+'</div></div><div style="text-align:center"><div class="mut xs">Time</div><div class="big" id="wt" style="font-size:30px;margin-top:4px">'+(dr.t0?fmt(((dr.t1||Date.now())-dr.t0)/1000):'0:00')+'</div></div><div style="text-align:right"><div class="mut xs">Rest</div><div class="big" id="rest" style="font-size:30px;margin-top:4px;color:'+restTxt()[1]+'">'+restTxt()[0]+'</div></div></div></div>';
  if(!d&&!dr.ex.some(function(e){return e.sets.some(function(x){return x.d})}))h+='<div class="row"><button class="btn ghost s" data-a="choose" data-v="r">Rehab first</button><button class="btn ghost s" data-a="choose" data-v="c">Cardio first</button></div>';
- if(dr.ex.some(function(e){return e.light}))h+='<div class="card lh sm" style="border-color:rgba(255,122,122,.45)">Your back was worse the morning after your last session, so loads start about 10% lighter and there are no increases today.</div>';
  if(!D.hideWarm&&!dr.ex.some(function(e){return e.sets.some(function(x){return x.d})}))h+='<div class="card lh sm row" style="background:rgba(52,211,153,.07);border-color:rgba(52,211,153,.25);align-items:flex-start"><div style="flex:1">Warm up 5 min, then 1 to 2 light sets of your first lift. Stop a set if pain spreads down a leg.</div><button class="chip" style="min-height:36px" data-a="hidewarm">Got it</button></div>';
  var cur=-1;dr.ex.forEach(function(e,i){var ws=e.sets.filter(function(q){return q.t!=='w'});if(cur<0&&!(ws.length&&ws.every(function(q){return q.d})))cur=i});
  dr.ex.forEach(function(e,i){
@@ -1204,7 +1201,7 @@ document.addEventListener('click',function(ev){
  else if(a==='bwlog'){var e2=D.weights.filter(function(w){return w.date===t})[0];if(e2)e2.kg=V.bw;else D.weights.push({date:t,kg:V.bw});save();toast('Weight saved.');render()}
  else if(a==='tgt'){var dd=+b.dataset.d;if(dd===0){D.target=D.target?null:V.bw}else{D.target=+((D.target||V.bw)+dd).toFixed(1)}save();render()}
  else if(a==='supp'){if(dayCheck()){if(V.sheet)render();toast('New day. Tick today\'s supplements.');return}var ar=D.supp[t]||(D.supp[t]=[]);ar[i]=!ar[i];save();render()}
- else if(a==='morn'){var ms=sesById(b.dataset.id);ms.morn=b.dataset.v;save();toast(ms.morn==='worse'?'Noted. Next strength session starts about 10% lighter. Not back to normal within 48 h: talk to your physio.':'Good. Carry on as planned.');render()}
+ else if(a==='morn'){var ms=sesById(b.dataset.id);ms.morn=b.dataset.v;save();toast(ms.morn==='worse'?'Noted. Not back to normal within 48 h: talk to your physio.':'Good. Carry on as planned.');render()}
  else if(a==='suppform'){V.sheetI=i;V.sfreq=null;V.sheet='suppform';render()}
  else if(a==='sfreq'){var keep={n:$('sfn').value,a:$('sfa').value,u:$('sfu').value,t:$('sft').value};V.sfreq=!V.sfreq;render();$('sfn').value=keep.n;$('sfa').value=keep.a;$('sfu').value=keep.u;$('sft').value=keep.t}
  else if(a==='sfsave'){var nm2=$('sfn').value.trim();if(!nm2){toast('Give it a name.');return}var amt=$('sfa').value.trim(),dose=(amt+' '+$('sfu').value).trim(),row;if(V.sheetI>=0&&D.suppList[V.sheetI]){row=D.suppList[V.sheetI];row[0]=nm2;row[1]=dose;row[2]=$('sft').value;suppSetReq(row,V.sfreq)}else D.suppList.push(row=[nm2,dose,$('sft').value,!!V.sfreq,TODAY()]);V.sheet=null;V.sfreq=null;save();toast('Saved.');render()}
