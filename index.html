@@ -210,7 +210,7 @@ function sanitize(o,sd){
  if(o.draft)o.draft.ex.forEach(function(e){if(!Array.isArray(e.sets))e.sets=[];e.st=num(e.st,2.5,.25,50);e.sets.forEach(function(q){q.w=num(q.w,0,0,1000);q.r=num(q.r,0,0,1000)})});
  if(o.target!=null)o.target=num(o.target,null,20,400);
  if(o.lastBackup&&!isDate(o.lastBackup))o.lastBackup=null}
-var VER='1.7.25',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
+var VER='1.7.26',VERCHG=0,BROKEN=false,STORE_OK=true,SAVE_FAIL=false,ERRN=0;
 try{localStorage.setItem(K+'.t','1');localStorage.removeItem(K+'.t')}catch(e){STORE_OK=false}
 function logErr(m){try{var a=JSON.parse(localStorage.getItem(K+'.err')||'[]');a.push({t:new Date().toISOString().slice(0,16).replace('T',' '),v:VER,m:String(m).slice(0,300),at:(typeof V!=='undefined'?V.view+'/'+(V.sub||''):'start')});localStorage.setItem(K+'.err',JSON.stringify(a.slice(-20)))}catch(e){}}
 function errs(){try{return JSON.parse(localStorage.getItem(K+'.err')||'[]')}catch(e){return[]}}
@@ -275,7 +275,7 @@ function R(){if(D.cycle&&D.cycle.start){var w=Math.floor(diff(D.cycle.start,TODA
  if(!D.ramp)return 0;if(!D.rampStart)return D.ramp;var k=D.ramp+Math.floor(diff(D.rampStart,TODAY())/7);if(k>3){D.ramp=0;D.rampStart=null;save();return 0}return k}
 function isP(d){return false}
 var AC=null;
-function unlockAudio(){try{if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C){AC=new C();var sb=AC.createBufferSource();sb.buffer=AC.createBuffer(1,1,22050);sb.connect(AC.destination);sb.start(0)}}if(AC&&AC.state!=='running')AC.resume()}catch(e){}}
+/* iPhone can leave the audio context stuck (silent, or 'interrupted') after the app is backgrounded, the screen locks or a call comes in. Mark it stale when hidden and build a fresh one on the next tap. */ var AC_STALE=false; document.addEventListener('visibilitychange',function(){if(document.visibilityState==='hidden')AC_STALE=true;else if(AC&&AC.state!=='running'){try{AC.resume()}catch(e){}}}); function unlockAudio(){try{if(AC&&(AC_STALE||AC.state==='closed'||AC.state==='interrupted')){try{AC.close()}catch(e){}AC=null}AC_STALE=false;if(!AC){var C=window.AudioContext||window.webkitAudioContext;if(C){AC=new C();var sb=AC.createBufferSource();sb.buffer=AC.createBuffer(1,1,22050);sb.connect(AC.destination);sb.start(0)}}if(AC&&AC.state!=='running')AC.resume()}catch(e){}}
 /* Timer volume: D.vol 0-150 (%), 100 = the original loudness. Square curve below 100 so the low end feels even. */
 function volP(){var v=D&&D.vol;return v==null||isNaN(v)?100:Math.max(0,Math.min(150,+v))}
 function volK(){var v=volP()/100;return v<=1?v*v:v}
@@ -1070,7 +1070,7 @@ function closeSheet(){if(V.sheet==='pain'&&D.draft){D.draft.t1=null;save()}V.she
  document.addEventListener('touchcancel',function(){if(mode==='sheet'&&panel){panel.style.transition='transform .2s';panel.style.transform=''}if(mode==='edge'){var sc=$('screen');sc.style.transform=''}mode=null},{passive:true});
  document.addEventListener('touchend',function(){if(mode==='sheet'&&panel){panel.style.transition='transform .2s';if(dy>110){panel.style.transform='translateY(100%)';setTimeout(closeSheet,180)}else panel.style.transform=''}
   else if(mode==='edge'){var sc=$('screen');sc.style.transition='transform .2s';sc.style.transform='';if(dx>80){var bk=document.querySelector('#screen .back');if(bk)bk.click()}}mode=null},{passive:true});})();
-['touchstart','touchend','pointerdown'].forEach(function(n){document.addEventListener(n,function(e){var t=e.target;if(t&&t.dataset&&t.dataset.a==='vol')unlockAudio()},{passive:true})});
+['touchstart','pointerdown'].forEach(function(n){document.addEventListener(n,function(e){var t=e.target;if(t&&t.dataset&&t.dataset.a==='vol')unlockAudio()},{passive:true})}); ['touchend','pointerup'].forEach(function(n){document.addEventListener(n,function(){unlockAudio()},{passive:true})});
 document.addEventListener('click',function(ev){
  unlockAudio();if(D.draft&&V.view==='workout')D.draft.lastAct=Date.now();
  if(ev.target&&ev.target.id==='sheet'){closeSheet();return}
